@@ -46,7 +46,7 @@ jobs:
         with:
           path: _site
 
-      - uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v5
         id: deployment
 
       # The website: fail the run if the landing page, the editor, or any example's page or files
