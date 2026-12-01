@@ -1,1 +1,27 @@
-[]
+[
+  {
+    "id": "GHSA-c4gv-fww2-jp3r",
+    "package": "websocket-driver",
+    "reason": "No release of sockjs (latest 0.3.24, pinned ^0.7.4) takes the fixed websocket-driver 0.8.x. Only reachable through webpack-dev-server 5 -> sockjs -> faye-websocket, and webpack-dev-server only loads its SockJS server when devServer.webSocketServer is 'sockjs'; webpack.config.js leaves it at the default 'ws', so this code is never loaded, and it is dev tooling that never reaches dist/. Goes away with webpack-dev-server 6, which drops SockJS (needs the start scripts moved off its removed CLI flags)."
+  },
+  {
+    "id": "GHSA-v36f-rjg3-3v46",
+    "package": "websocket-driver",
+    "reason": "No release of sockjs (latest 0.3.24, pinned ^0.7.4) takes the fixed websocket-driver 0.8.x. Only reachable through webpack-dev-server 5 -> sockjs -> faye-websocket, and webpack-dev-server only loads its SockJS server when devServer.webSocketServer is 'sockjs'; webpack.config.js leaves it at the default 'ws', so this code is never loaded, and it is dev tooling that never reaches dist/. Goes away with webpack-dev-server 6, which drops SockJS (needs the start scripts moved off its removed CLI flags)."
+  },
+  {
+    "id": "GHSA-9g4r-f5gq-qjrr",
+    "package": "websocket-driver",
+    "reason": "No release of sockjs (latest 0.3.24, pinned ^0.7.4) takes the fixed websocket-driver 0.8.x. Only reachable through webpack-dev-server 5 -> sockjs -> faye-websocket, and webpack-dev-server only loads its SockJS server when devServer.webSocketServer is 'sockjs'; webpack.config.js leaves it at the default 'ws', so this code is never loaded, and it is dev tooling that never reaches dist/. Goes away with webpack-dev-server 6, which drops SockJS (needs the start scripts moved off its removed CLI flags)."
+  },
+  {
+    "id": "GHSA-7487-9gcw-9w8w",
+    "package": "websocket-driver",
+    "reason": "No release of sockjs (latest 0.3.24, pinned ^0.7.4) takes the fixed websocket-driver 0.8.x. Only reachable through webpack-dev-server 5 -> sockjs -> faye-websocket, and webpack-dev-server only loads its SockJS server when devServer.webSocketServer is 'sockjs'; webpack.config.js leaves it at the default 'ws', so this code is never loaded, and it is dev tooling that never reaches dist/. Goes away with webpack-dev-server 6, which drops SockJS (needs the start scripts moved off its removed CLI flags)."
+  },
+  {
+    "id": "GHSA-v674-7268-hvqh",
+    "package": "websocket-driver",
+    "reason": "No release of sockjs (latest 0.3.24, pinned ^0.7.4) takes the fixed websocket-driver 0.8.x. Only reachable through webpack-dev-server 5 -> sockjs -> faye-websocket, and webpack-dev-server only loads its SockJS server when devServer.webSocketServer is 'sockjs'; webpack.config.js leaves it at the default 'ws', so this code is never loaded, and it is dev tooling that never reaches dist/. Goes away with webpack-dev-server 6, which drops SockJS (needs the start scripts moved off its removed CLI flags)."
+  }
+]
