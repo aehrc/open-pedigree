@@ -12,7 +12,7 @@ jobs:
     # and this job runs the example e2e specs; move on once Playwright supports it)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
