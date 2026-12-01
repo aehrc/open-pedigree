@@ -43,7 +43,7 @@
     "jsdom": "^29.1.1",
     "process": "^0.11.10",
     "raphael": "^2.3.0",
-    "sass": "^1.100.0",
+    "sass": "^1.108.2",
     "sass-loader": "^17.1.1",
     "stream-browserify": "^3.0.0",
     "style-loader": "^4.0.0",
