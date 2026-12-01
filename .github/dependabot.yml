@@ -6,6 +6,17 @@ updates:
       interval: "weekly"
     commit-message:
       prefix: "chore"
+    # Packages that pin or peer-depend on each other's versions arrive as one PR: bumped
+    # separately, each PR fails to install (e.g. @vitest/coverage-v8 pins the exact vitest).
+    groups:
+      vitest:
+        patterns: ["vitest", "@vitest/*"]
+      webpack:
+        patterns: ["webpack", "webpack-*", "*-loader", "*-webpack-plugin"]
+      eslint:
+        patterns: ["eslint", "@eslint/*"]
+      playwright:
+        patterns: ["@playwright/*", "playwright", "playwright-core"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -13,3 +24,7 @@ updates:
       interval: "weekly"
     commit-message:
       prefix: "chore"
+    # One PR for all action bumps, rather than one per action.
+    groups:
+      actions:
+        patterns: ["*"]
