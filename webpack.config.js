@@ -23,14 +23,6 @@ const browserConfig = {
         options: { transpileOnly: true },
       },
       {
-        test: /\.jsx?$/,
-        exclude: /node_modules/,
-        loader: 'babel-loader',
-        options: {
-          presets: ['@babel/preset-env']
-        }
-      },
-      {
         test: /\.css$/,
         use: [
           'style-loader',
