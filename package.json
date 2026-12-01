@@ -31,7 +31,7 @@
   "homepage": "https://github.com/aehrc/open-pedigree#readme",
   "devDependencies": {
     "@babel/core": "^7.29.0",
-    "@babel/preset-env": "^7.29.5",
+    "@babel/preset-env": "^8.1.4",
     "@eslint/js": "^9.39.4",
     "@fortawesome/fontawesome-free": "^6.7.2",
     "@playwright/test": "^1.60.0",
