@@ -33,7 +33,7 @@
     "@eslint/js": "^9.39.4",
     "@fortawesome/fontawesome-free": "^6.7.2",
     "@playwright/test": "^1.60.0",
-    "@vitest/coverage-v8": "^4.1.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "buffer": "^6.0.3",
     "css-loader": "^7.1.5",
     "eslint": "^9.39.4",
@@ -49,10 +49,10 @@
     "ts-loader": "^9.5.7",
     "typescript": "^6.0.3",
     "util": "^0.12.5",
-    "vitest": "^4.1.12",
+    "vitest": "^5.1.2",
     "webpack": "^5.113.0",
-    "webpack-cli": "^6.0.1",
-    "webpack-dev-server": "^5.2.4"
+    "webpack-cli": "^7.3.1",
+    "webpack-dev-server": "^6.1.0"
   },
   "dependencies": {
     "@selectize/selectize": "^0.15.2",
