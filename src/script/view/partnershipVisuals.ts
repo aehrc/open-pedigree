@@ -423,6 +423,7 @@ export default class PartnershipVisuals extends AbstractNodeVisuals {
           var lineSize = PedigreeEditorParameters.attributes.notInContactLineSize;
           editor.getPaper().path('M ' + (topLineX - lineSize) + ' ' + (topLineY + 20) + ' L ' + (topLineX + lineSize) + ' ' + (topLineY + 20)).attr(PedigreeEditorParameters.attributes.noContactLines).toBack();
         } else {
+          // (no lost-contact marker is drawn for a twin)
         }
       }
     }

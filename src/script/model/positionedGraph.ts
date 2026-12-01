@@ -1063,7 +1063,7 @@ PositionedGraph.prototype = {
 
   mergeBucketsUntilNoMoreThanGivenLeft: function(buckets, maxInitOrderingBuckets, useInEdges) {
 
-    while (buckets.length > maxInitOrderingBuckets && this.mergeMostRelatedBuckets(buckets, useInEdges)){}
+    while (buckets.length > maxInitOrderingBuckets && this.mergeMostRelatedBuckets(buckets, useInEdges)) { /* each call merges one pair */ }
 
   },
 
