@@ -15,10 +15,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  # Build and deploy are separate jobs, as in GitHub's own Pages template. In one job,
+  # deploy-pages looked the artifact up ~250ms after upload-pages-artifact finalised it and
+  # sometimes found nothing ("No artifacts named github-pages"); the job boundary gives the
+  # artifact time to list. It also means "Re-run failed jobs" re-runs only deploy, against the
+  # one artifact - re-running a single job uploaded a second github-pages artifact, which
+  # deploy-pages refuses.
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -46,8 +49,27 @@ jobs:
         with:
           path: _site
 
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - uses: actions/deploy-pages@v5
         id: deployment
+
+      # The checks below compare the live site against what was built: the fhir/ sources from
+      # the repo, and _site unpacked from the exact artifact that was deployed (not a rebuild).
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/pages
+
+      - name: Unpack the deployed site
+        run: mkdir _site && tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C _site
 
       # The website: fail the run if the landing page, the editor, or any example's page or files
       # don't resolve once deployed. Pages can take a moment.
