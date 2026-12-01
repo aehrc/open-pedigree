@@ -1,43 +1,27 @@
 const js = require('@eslint/js');
+const tseslint = require('typescript-eslint');
+const globals = require('globals');
 
-module.exports = [
-  js.configs.recommended,
+// src/ has been all TypeScript since the 2026-05 migration. ESLint 9 only picks up .js/.mjs/.cjs
+// on its own, so without the `files` pattern and typescript-eslint parser below `npx eslint src/`
+// linted nothing at all ("all of the files matching the glob pattern are ignored").
+module.exports = tseslint.config(
   {
+    files: ['src/**/*.ts'],
+    extends: [js.configs.recommended, ...tseslint.configs.recommended],
     languageOptions: {
       ecmaVersion: 2020,
       sourceType: 'module',
       globals: {
-        // Browser globals
-        window: 'readonly',
-        document: 'readonly',
-        console: 'readonly',
-        setTimeout: 'readonly',
-        clearTimeout: 'readonly',
-        setInterval: 'readonly',
-        clearInterval: 'readonly',
-        alert: 'readonly',
-        confirm: 'readonly',
-        // PrototypeJS globals
-        Class: 'readonly',
-        $: 'readonly',
-        $$: 'readonly',
-        $F: 'readonly',
-        Element: 'readonly',
-        Event: 'readonly',
-        Ajax: 'readonly',
-        Prototype: 'readonly',
-        Effect: 'readonly',
-        Draggable: 'readonly',
-        Droppables: 'readonly',
+        ...globals.browser,
         // Project globals
         editor: 'writable',
-        PhenoTips: 'readonly',
         Raphael: 'readonly',
-        XWiki: 'readonly',
         OpenPedigree: 'writable',
       },
     },
     rules: {
+      // Style, as before the TypeScript migration.
       'brace-style': ['warn', '1tbs'],
       'curly': ['warn'],
       'indent': ['warn', 2],
@@ -45,8 +29,30 @@ module.exports = [
       'quotes': ['warn', 'single'],
       'semi': ['warn', 'always'],
       'no-console': 'off',
+
+      // Off: patterns carried over wholesale from the PhenoTips/PrototypeJS code by the TypeScript
+      // migration, thousands of hits each (var 3.2k, explicit any 2.5k). Turn back on when that code
+      // is modernised, rather than drowning real findings in them now.
+      'no-var': 'off',
+      'prefer-const': 'off',
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-this-alias': 'off',
+      'no-prototype-builtins': 'off',
+
+      // Kept on, minus the idioms the legacy code uses on purpose: `a && a.b()` as a statement,
+      // and empty catch blocks. Anything else they flag is worth a look.
+      '@typescript-eslint/no-unused-expressions': ['error', { allowShortCircuit: true, allowTernary: true }],
+      'no-empty': ['error', { allowEmptyCatch: true }],
+
+      // Warnings: worth tidying, not wrong.
       'no-redeclare': 'warn',
-      'no-unused-vars': ['warn', { 'args': 'none' }],
+      '@typescript-eslint/no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }],
+      '@typescript-eslint/no-unsafe-function-type': 'warn',
+      'prefer-spread': 'warn',
+      'prefer-rest-params': 'warn',
+      'no-useless-escape': 'warn',
+      // export.ts strips XML-invalid control characters on purpose.
+      'no-control-regex': 'warn',
     },
   },
-];
+);

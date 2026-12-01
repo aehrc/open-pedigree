@@ -57,7 +57,7 @@ npm run build        # Production build → dist/pedigree.min.js
 npm test             # Unit tests (vitest, tests/unit/**/*.test.js, jsdom)
 npm run test:e2e     # End-to-end tests (Playwright, tests/e2e/; starts the dev server if needed)
 npm run typecheck    # tsc --noEmit (has known pre-existing errors; compare before/after rather than expecting zero)
-npx eslint src/      # Lint
+npm run lint         # ESLint over src/ (typescript-eslint; legacy-code rules off, see eslint.config.js)
 ```
 
 ```bash

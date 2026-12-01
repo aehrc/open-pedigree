@@ -14,7 +14,7 @@ updates:
       webpack:
         patterns: ["webpack", "webpack-*", "*-loader", "*-webpack-plugin"]
       eslint:
-        patterns: ["eslint", "@eslint/*"]
+        patterns: ["eslint", "@eslint/*", "typescript-eslint", "@typescript-eslint/*", "globals"]
       playwright:
         patterns: ["@playwright/*", "playwright", "playwright-core"]
 
