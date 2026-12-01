@@ -47,6 +47,8 @@ module.exports = tseslint.config(
       // Warnings: worth tidying, not wrong.
       'no-redeclare': 'warn',
       '@typescript-eslint/no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }],
+      // ESLint 10 added this to recommended: mostly initialisers overwritten before use (`let x = null`).
+      'no-useless-assignment': 'warn',
       '@typescript-eslint/no-unsafe-function-type': 'warn',
       'prefer-spread': 'warn',
       'prefer-rest-params': 'warn',
