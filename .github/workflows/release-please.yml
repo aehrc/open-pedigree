@@ -72,12 +72,12 @@ jobs:
           echo "asset=$asset" >> "$GITHUB_OUTPUT"
           echo "needed=$needed" >> "$GITHUB_OUTPUT"
           [ "$needed" = true ] || echo "$TAG already has $asset and $asset.sha256; nothing to do"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.check.outputs.needed == 'true'
         with:
           ref: refs/tags/${{ env.TAG }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.check.outputs.needed == 'true'
         with:
           node-version: '24'
@@ -99,7 +99,7 @@ jobs:
           sha256sum "$ASSET" > "$ASSET.sha256"
           unzip -l "$ASSET"
           cat "$ASSET.sha256"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.check.outputs.needed == 'true'
         with:
           name: dist-asset
@@ -124,7 +124,7 @@ jobs:
       TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || needs.release-please.outputs.tag_name }}
       ASSET: ${{ needs.build-dist.outputs.asset }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dist-asset
       - name: Upload whichever of the zip and .sha256 the release is missing
