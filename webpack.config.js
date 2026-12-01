@@ -75,6 +75,14 @@ const browserConfig = {
   devServer: {
     static: {
       directory: path.join(__dirname, '.'),
+      // The static root is the whole repo, so leave dependency and generated folders out of the
+      // live-reload watch: watching node_modules exhausts the default Linux inotify limit
+      // (npm start dies with ENOSPC), and files a build or a Playwright run writes (dist/,
+      // _site/, test-results/) shouldn't reload the page. Edits to the served pages still do.
+      // (chokidar 5 takes no globs here - a function, called for directories too, prunes them.)
+      watch: {
+        ignored: (file) => /[\\/](node_modules|\.git|test-results|playwright-report|dist|_site)([\\/]|$)/.test(file),
+      },
     },
     devMiddleware: {
       publicPath: '/dist/',
@@ -143,4 +151,9 @@ const defaultQuestionnaireDataConfig = {
   },
 };
 
-module.exports = [browserConfig, defaultQuestionnaireDataConfig];
+// The dev server (webpack-cli sets env.WEBPACK_SERVE) only serves the browser bundle. Handing it
+// the Node build as well puts webpack-dev-server 6's client in an endless "Cannot find update
+// (Full reload needed)" reload loop; nothing served needs defaultQuestionnaire.node.js, which
+// only exists for npm run build's postbuild step.
+module.exports = (env = {}) =>
+  env.WEBPACK_SERVE ? browserConfig : [browserConfig, defaultQuestionnaireDataConfig];
