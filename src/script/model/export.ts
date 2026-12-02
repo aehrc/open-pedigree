@@ -13,6 +13,7 @@ import CourierBold from 'pdfkit/standard-fonts/CourierBold';
 import CourierOblique from 'pdfkit/standard-fonts/CourierOblique';
 import CourierBoldOblique from 'pdfkit/standard-fonts/CourierBoldOblique';
 import SVGtoPDF from 'svg-to-pdfkit';
+import { saveAs } from 'file-saver';
 import { pngSize, fitsCanvas, withDensity } from 'pedigree/model/pngDensity';
 import GA4GHFHIRConverter from 'pedigree/GA4GHFHIRConverter';
 import BaseGraph, { PLACEHOLDER_ID_PREFIX, isPlaceholderProperties } from 'pedigree/model/baseGraph';
@@ -468,8 +469,12 @@ PedigreeExport.exportAsPDF = function(pedigree, privacySetting = 'all', pageSize
   let compress = false;
   let doc = new PDFDocument({compress: compress, size: pageSize, layout: layout});
 
-  // (before anything is drawn, so it collects all of the output)
-  toBlob(doc).then((blob) => saveAs(blob, 'open-pedigree.pdf'));
+  // (before anything is drawn, so it collects all of the output; a failure while pdfkit writes
+  // the document arrives here, after exportSelector's try/catch has gone, so say so here)
+  toBlob(doc).then((blob) => saveAs(blob, 'open-pedigree.pdf'), (err) => {
+    console.log('Error exporting the pedigree image', err);
+    alert('The pedigree image could not be exported: ' + ((err && err.message) || err));
+  });
   let headingCount = legend.length;
 
   // work out max width for text
