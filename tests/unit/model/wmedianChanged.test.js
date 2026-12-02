@@ -23,16 +23,9 @@ function positionedGraph() {
   return graph.DG;
 }
 
-function personVertex(DG, ext) {
-  for (let v = 0; v < DG.GG.getNumVertices(); v++) {
-    if (DG.GG.isPerson(v) && DG.GG.properties[v].externalID === ext) {
-      return v;
-    }
-  }
-  throw new Error('no person ' + ext);
-}
-
-// Run wmedian until it settles; returns the settled order.
+// Run wmedian until it settles; returns the settled order. wmedian isn't guaranteed to converge
+// in general (two orders can alternate), but this small fixture does; a fixture that doesn't
+// would throw here rather than test anything.
 function settle(DG, order) {
   for (let iter = 0; iter < 50; iter++) {
     const changedDown = DG.wmedian(order, 2 * iter);
@@ -52,21 +45,37 @@ describe('PositionedGraph.wmedian reports whether it changed the ordering', () =
     expect(DG.wmedian(order, 1)).toBe(false);
   });
 
-  it('returns true when it re-sorts a rank that is out of median order', () => {
-    const DG = positionedGraph();
-    const order = settle(DG, DG.order.copy());
+  // From the settled ordering, try every swap of two vertices within a rank and run one pass:
+  // whenever the pass moves anything, it must say so. Returns how many swaps it moved something
+  // for, so a test can insist the pass was actually exercised.
+  function checkEverySwap(DG, iter) {
+    const settled = settle(DG, DG.order.copy());
+    let reordered = 0;
+    for (let rank = 1; rank <= DG.maxRank; rank++) {
+      const len = settled.order[rank].length;
+      for (let i = 0; i < len; i++) {
+        for (let j = i + 1; j < len; j++) {
+          const order = settled.copy();
+          order.exchange(rank, i, j);
+          const before = JSON.stringify(order.order);
+          const changed = DG.wmedian(order, iter);
+          if (JSON.stringify(order.order) !== before) {
+            reordered++;
+            expect(changed, `rank ${rank}, swap ${i}<->${j}`).toBe(true);
+          }
+        }
+      }
+    }
+    return reordered;
+  }
 
-    // Swap the two founder couples' children, so each sits above the other couple.
-    const c1 = personVertex(DG, 'c1');
-    const c2 = personVertex(DG, 'c2');
-    const rank = DG.ranks[c1];
-    expect(DG.ranks[c2]).toBe(rank);
-    order.exchange(rank, order.vOrder[c1], order.vOrder[c2]);
-    const before = order.order[rank].slice();
+  // Even iterations sweep top to bottom, sorting each rank by the rank above it.
+  it('returns true whenever its downward pass re-sorts a rank', () => {
+    expect(checkEverySwap(positionedGraph(), 0)).toBeGreaterThan(0);
+  });
 
-    const changed = DG.wmedian(order, 0) || DG.wmedian(order, 1);
-
-    expect(order.order[rank]).not.toEqual(before);
-    expect(changed).toBe(true);
+  // Odd iterations sweep bottom to top, sorting each rank by the rank below it.
+  it('returns true whenever its upward pass re-sorts a rank', () => {
+    expect(checkEverySwap(positionedGraph(), 1)).toBeGreaterThan(0);
   });
 });
