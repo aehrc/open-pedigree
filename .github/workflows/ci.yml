@@ -18,6 +18,8 @@ jobs:
           node-version: '24'
           cache: 'npm'
       - run: npm ci
+      # (errors fail the job; the legacy code's style warnings don't - see eslint.config.js)
+      - run: npm run lint
       - run: npm run build
       # (the FHIR definitions the Pages deploy publishes still build)
       - run: node scripts/build-fhir-site.js "$RUNNER_TEMP/fhir-site"
