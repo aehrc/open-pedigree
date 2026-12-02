@@ -1,10 +1,29 @@
-import PDFDocument from 'pdfkit/js/pdfkit.standalone';
+import { PDFDocument, registerStdFonts } from 'pdfkit';
+import { toBlob } from 'pdfkit/output';
+import Helvetica from 'pdfkit/standard-fonts/Helvetica';
+import HelveticaBold from 'pdfkit/standard-fonts/HelveticaBold';
+import HelveticaOblique from 'pdfkit/standard-fonts/HelveticaOblique';
+import HelveticaBoldOblique from 'pdfkit/standard-fonts/HelveticaBoldOblique';
+import TimesRoman from 'pdfkit/standard-fonts/TimesRoman';
+import TimesBold from 'pdfkit/standard-fonts/TimesBold';
+import TimesItalic from 'pdfkit/standard-fonts/TimesItalic';
+import TimesBoldItalic from 'pdfkit/standard-fonts/TimesBoldItalic';
+import Courier from 'pdfkit/standard-fonts/Courier';
+import CourierBold from 'pdfkit/standard-fonts/CourierBold';
+import CourierOblique from 'pdfkit/standard-fonts/CourierOblique';
+import CourierBoldOblique from 'pdfkit/standard-fonts/CourierBoldOblique';
 import SVGtoPDF from 'svg-to-pdfkit';
+import { saveAs } from 'file-saver';
 import { pngSize, fitsCanvas, withDensity } from 'pedigree/model/pngDensity';
-import blobStream from 'blob-stream';
 import GA4GHFHIRConverter from 'pedigree/GA4GHFHIRConverter';
 import BaseGraph, { PLACEHOLDER_ID_PREFIX, isPlaceholderProperties } from 'pedigree/model/baseGraph';
 import { generationNumbers } from 'pedigree/model/generationNumbers';
+
+// pdfkit's browser build has no standard-font metrics until they're registered. The PDF export's
+// legend uses Helvetica, and svg-to-pdfkit maps the drawing's text onto these twelve.
+registerStdFonts(Helvetica, HelveticaBold, HelveticaOblique, HelveticaBoldOblique,
+  TimesRoman, TimesBold, TimesItalic, TimesBoldItalic,
+  Courier, CourierBold, CourierOblique, CourierBoldOblique);
 
 var PedigreeExport = function () {
 };
@@ -428,7 +447,7 @@ PedigreeExport.exportAsPDF = function(pedigree, privacySetting = 'all', pageSize
           // rgb
           let colourSplit = rgbRegex.exec(colour);
           if (colourSplit != null){
-            colour = '#' + parseInt(colourSplit[1]).toString(16) + parseInt(colourSplit[2]).toString(16) + parseInt(colourSplit[3]).toString(16);
+            colour = '#' + colourSplit.slice(1, 4).map((c) => parseInt(c).toString(16).padStart(2, '0')).join('');
           }
         }
       }
@@ -450,19 +469,9 @@ PedigreeExport.exportAsPDF = function(pedigree, privacySetting = 'all', pageSize
   let compress = false;
   let doc = new PDFDocument({compress: compress, size: pageSize, layout: layout});
 
-  let stream = doc.pipe(blobStream());
-  stream.on('finish', function () {
-    let blob = stream.toBlob('application/pdf');
-    //   // new FileSaver(blob, 'open-pedigree.pdf');
-    //   navigator.msSaveOrOpenBlob(blob, 'open-pedigree.pdf');
-    saveAs(blob, 'open-pedigree.pdf');
-    //   // if (navigator.msSaveOrOpenBlob) {
-    //   //   navigator.msSaveOrOpenBlob(blob, 'open-pedigree.pdf');
-    //   // } else {
-    //   //   alert("Don't know how to save to pdf in ie9")
-    //   //   console.log("Don't know how to save in ie9");
-    //   // }
-  });
+  // (before anything is drawn, so it collects all of the output; a drawing that throws reaches
+  // exportSelector's try/catch, as before)
+  toBlob(doc).then((blob) => saveAs(blob, 'open-pedigree.pdf'));
   let headingCount = legend.length;
 
   // work out max width for text
