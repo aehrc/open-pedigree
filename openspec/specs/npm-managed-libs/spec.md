@@ -3,23 +3,6 @@
 ## Purpose
 TBD - created by archiving change replace-vendor-libs. Update Purpose after archive.
 ## Requirements
-### Requirement: pdfkit, blob-stream, and svg-to-pdfkit managed via npm
-The packages `pdfkit`, `blob-stream`, and `svg-to-pdfkit` SHALL be listed in `package.json` dependencies. No corresponding files SHALL exist under `public/vendor/pdfkit/`. The `src/script/model/export.js` file SHALL import these packages using their npm package names, not the `vendor/` webpack alias.
-
-#### Scenario: pdfkit trio present in package.json
-- **WHEN** `package.json` is read
-- **THEN** `pdfkit`, `blob-stream`, and `svg-to-pdfkit` are listed as dependencies
-
-#### Scenario: vendor pdfkit directory absent
-- **WHEN** the `public/vendor/` directory is listed
-- **THEN** no `pdfkit/` subdirectory exists
-
-#### Scenario: PDF export still works after migration
-- **WHEN** the pedigree editor is open and a PDF export is triggered
-- **THEN** a valid PDF file is downloaded without errors
-
----
-
 ### Requirement: file-saver managed via npm
 The `file-saver` package SHALL be listed in `package.json` dependencies. No `public/vendor/filesaver/` directory SHALL exist. `src/script/view/exportSelector.js` SHALL import `saveAs` from `file-saver` rather than using the `window.saveAs` global. The `<script>` tags for `FileSaver.js` and `Blob.js` SHALL be removed from `localEditor.html` and `index.html`.
 
@@ -85,4 +68,19 @@ The directory `public/vendor/font-awesome/` (Font Awesome 4.x CSS copy) SHALL NO
 #### Scenario: Icons still render after vendor copy removal
 - **WHEN** the editor is opened in a browser
 - **THEN** toolbar icons (pan, zoom, templates, export) are visually rendered and not blank
+
+### Requirement: pdfkit and svg-to-pdfkit managed via npm
+The packages `pdfkit` and `svg-to-pdfkit` SHALL be listed in `package.json` dependencies. No corresponding files SHALL exist under `public/vendor/pdfkit/`. `src/script/model/export.ts` SHALL import these packages using their npm package names, not the `vendor/` webpack alias, and SHALL use pdfkit's browser build (the package's default export condition) with its `pdfkit/output` helper to collect the PDF, registering the standard fonts the export draws with. The bundle SHALL NOT need Node polyfills (`process`, `buffer`, `stream`, `util`) for the PDF export.
+
+#### Scenario: pdfkit pair present in package.json
+- **WHEN** `package.json` is read
+- **THEN** `pdfkit` and `svg-to-pdfkit` are listed as dependencies, and `blob-stream` is not
+
+#### Scenario: vendor pdfkit directory absent
+- **WHEN** the `public/vendor/` directory is listed
+- **THEN** no `pdfkit/` subdirectory exists
+
+#### Scenario: PDF export still works after migration
+- **WHEN** the pedigree editor is open and a PDF export is triggered
+- **THEN** a valid PDF file is downloaded without errors
 
