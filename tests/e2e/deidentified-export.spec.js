@@ -1,5 +1,7 @@
 /* global Buffer */
 import { test, expect } from '@playwright/test';
+import fs from 'fs';
+import { pdfContent } from './helpers/pdfContent';
 
 // The de-identified export (pedigree-editor-generation-numbering): with either "Remove personal
 // information" option, an SVG has no names, external IDs or dates; ages are bands, and people are
@@ -156,21 +158,37 @@ test('a de-identified export leaves the canvas as it was', async ({ page }) => {
   expect(await canvasTexts(page)).toEqual(numbered);
 });
 
-test('a de-identified PDF is made from the same drawing, and leaves the canvas as it was', async ({ page }) => {
-  await openFamily(page);
-  const before = await canvasTexts(page);
-  await page.evaluate(() => window.editor.getExportSelector().show());
-  const [download] = await Promise.all([
-    page.waitForEvent('download', { timeout: 20000 }),
-    page.evaluate(() => {
-      const pdf = document.querySelector('input[type=radio][name="export-type"][value="pdf"]');
-      pdf.checked = true;
-      pdf.click();
-      document.querySelector('input[type=radio][name="privacy-options"][value="minimal"]').checked = true;
-      document.getElementById('export_button').click();
-    }),
-  ]);
-  expect(download.suggestedFilename()).toMatch(/\.pdf$/);
-  await page.evaluate(() => window.editor.getExportSelector().hide());
-  expect(await canvasTexts(page)).toEqual(before);
-});
+for (const privacy of ['nopersonal', 'minimal']) {
+  test(`a de-identified PDF (${privacy}) has no names, IDs or years, and leaves the canvas as it was`, async ({ page }) => {
+    await openFamily(page);
+    const before = await canvasTexts(page);
+    await page.evaluate(() => window.editor.getExportSelector().show());
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 20000 }),
+      page.evaluate((privacy) => {
+        const pdf = document.querySelector('input[type=radio][name="export-type"][value="pdf"]');
+        pdf.checked = true;
+        pdf.click();
+        document.querySelector(`input[type=radio][name="privacy-options"][value="${privacy}"]`).checked = true;
+        document.getElementById('export_button').click();
+      }, privacy),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/\.pdf$/);
+    await page.evaluate(() => window.editor.getExportSelector().hide());
+    expect(await canvasTexts(page)).toEqual(before);
+    // what the PDF says, read back: the de-identified drawing's labels and none of the family's details
+    const { pages } = await pdfContent(fs.readFileSync(await download.path()));
+    const texts = pages.flatMap((p) => p.text.map((t) => t.str));
+    const all = texts.join(' | ');
+    for (const word of [...NAMES, ...IDS]) {
+      expect(all, word).not.toContain(word);
+    }
+    for (let year = YEAR - 101; year <= YEAR; year++) {
+      expect(all, String(year)).not.toContain(String(year));
+    }
+    for (const text of ['d. 70s', '40s', 'child', 'infant', 'I-1', 'I-2', 'II-1', 'II-2', 'III-1', 'III-2']) {
+      expect(texts, text).toContain(text);
+    }
+    expect(all.includes('Lives in Leeds')).toBe(privacy === 'nopersonal');
+  });
+}
