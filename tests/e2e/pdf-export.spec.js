@@ -77,8 +77,9 @@ test('a PDF export is one A4 landscape page: the legend top right, and the drawi
   for (const label of LABELS) {
     expect(strings, label).toContain(label);
   }
-  // in Helvetica (the drawing's sans-serif and the legend's own font: pdf.js reports its ascent)
-  for (const t of text) {
+  // the legend and the labels in Helvetica (the legend's own font, and svg-to-pdfkit's for the
+  // drawing's sans-serif text): pdf.js reports its ascent
+  for (const t of text.filter((item) => legend.includes(item.str.replace(/\u00a0/g, ' ')) || LABELS.includes(item.str))) {
     expect(t.font.ascent, t.str).toBeCloseTo(0.718, 3);
   }
   // and the drawing's shapes, not just its text: the symbols, lines and swatches

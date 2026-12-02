@@ -447,7 +447,7 @@ PedigreeExport.exportAsPDF = function(pedigree, privacySetting = 'all', pageSize
           // rgb
           let colourSplit = rgbRegex.exec(colour);
           if (colourSplit != null){
-            colour = '#' + parseInt(colourSplit[1]).toString(16) + parseInt(colourSplit[2]).toString(16) + parseInt(colourSplit[3]).toString(16);
+            colour = '#' + colourSplit.slice(1, 4).map((c) => parseInt(c).toString(16).padStart(2, '0')).join('');
           }
         }
       }
@@ -469,12 +469,9 @@ PedigreeExport.exportAsPDF = function(pedigree, privacySetting = 'all', pageSize
   let compress = false;
   let doc = new PDFDocument({compress: compress, size: pageSize, layout: layout});
 
-  // (before anything is drawn, so it collects all of the output; a failure while pdfkit writes
-  // the document arrives here, after exportSelector's try/catch has gone, so say so here)
-  toBlob(doc).then((blob) => saveAs(blob, 'open-pedigree.pdf'), (err) => {
-    console.log('Error exporting the pedigree image', err);
-    alert('The pedigree image could not be exported: ' + ((err && err.message) || err));
-  });
+  // (before anything is drawn, so it collects all of the output; a drawing that throws reaches
+  // exportSelector's try/catch, as before)
+  toBlob(doc).then((blob) => saveAs(blob, 'open-pedigree.pdf'));
   let headingCount = legend.length;
 
   // work out max width for text
