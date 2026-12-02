@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.5.1](https://github.com/aehrc/open-pedigree/compare/open-pedigree-v2.5.0...open-pedigree-v2.5.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* bump webpack-dev-middleware to 7.4.6 for GHSA-g84c-rxfj-3j2c ([#118](https://github.com/aehrc/open-pedigree/issues/118)) ([86aa6ed](https://github.com/aehrc/open-pedigree/commit/86aa6ede7bc9f579a42abdb7c46501570a0d9e57))
+* clear the 2026-12-01 npm advisories in dev tooling ([#132](https://github.com/aehrc/open-pedigree/issues/132)) ([3369372](https://github.com/aehrc/open-pedigree/commit/33693721ff939e768903e6ba082cbc39d31c642e))
+* let wmedian report when it reorders a rank, and lint in CI ([#150](https://github.com/aehrc/open-pedigree/issues/150)) ([17b605e](https://github.com/aehrc/open-pedigree/commit/17b605e5494b70038d6f1b382161641ff6d3fd74))
+
 ## [2.5.0](https://github.com/aehrc/open-pedigree/compare/open-pedigree-v2.4.0...open-pedigree-v2.5.0) (2026-11-23)
 
 
