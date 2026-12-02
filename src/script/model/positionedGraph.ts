@@ -1548,7 +1548,7 @@ PositionedGraph.prototype = {
           var v = order.order[r][i];
           median[v] = this.median_value(order, v, r-1);
         }
-        changed != this.sort_orders(order, r, median);
+        changed = this.sort_orders(order, r, median) || changed;
       }
     } else {
       for (var r = this.maxRank-1; r >= 1; r--) {
@@ -1563,7 +1563,7 @@ PositionedGraph.prototype = {
           var v = order.order[r][i];
           median[v] = this.median_value(order, v, r+1);
         }
-        changed != this.sort_orders(order, r, median);
+        changed = this.sort_orders(order, r, median) || changed;
       }
     }
 
