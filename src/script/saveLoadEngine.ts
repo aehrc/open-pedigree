@@ -115,11 +115,12 @@ export default class SaveLoadEngine {
   constructor(options: any) {
     this._saveFunction = options.save || this._defaultSaveFunction.bind(this);
     this._loadFunction = options.load || this._defaultLoadFunction.bind(this);
-    // Whether the host supplied its own backend. (Not by comparing the functions' text: the
-    // defaults are bound, and a bound function's text is always "[native code]", so every editor
-    // looked custom - one with no backend and no patientDataUrl then fetched its own page, and
-    // put up the template chooser only once that fetch came back.)
-    this._customBackend = Boolean(options.save && options.load);
+    // Whether the host supplied its own load, which load() then asks even without a
+    // patientDataUrl. (Not by comparing the functions' text: the defaults are bound, and a bound
+    // function's text is always "[native code]", so every editor looked custom - one with no
+    // backend and no patientDataUrl then fetched its own page, and put up the template chooser
+    // only once that fetch came back.)
+    this._customBackend = typeof options.load === 'function';
     this._saveInProgress = false;
   }
 
@@ -301,7 +302,14 @@ export default class SaveLoadEngine {
         onFailure: () => { new TemplateSelector(true); }
       });
     } else {
-      new TemplateSelector(true);
+      // Nothing to load: the template chooser, once the constructor is done - unless the host has
+      // put a pedigree on the canvas by then (as it can straight after initialiseEditor), or
+      // this editor has been replaced.
+      Promise.resolve().then(() => {
+        if (editor && editor.getSaveLoadEngine() === this && editor.getGraph().getMaxNodeId() < 0) {
+          new TemplateSelector(true);
+        }
+      });
     }
   }
 }
