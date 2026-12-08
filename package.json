@@ -33,7 +33,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@fortawesome/fontawesome-free": "^7.3.1",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@vitest/coverage-v8": "^5.1.2",
     "css-loader": "^7.1.5",
     "eslint": "^10.16.0",
