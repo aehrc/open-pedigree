@@ -2,33 +2,12 @@
 <html>
   <head>
     <meta charset="UTF-8">
-    <title>Open Pedigree by PhenoTips&reg;</title>
-
-    <!-- Load jquery before prototype, making it available via jQuery but not $ -->
-    <script type="text/javascript" src="public/vendor/jquery-3.7.1.min.js"></script>
-
-    <!-- PrototypeJS and scriptaculous plugin -->
-    <script type="text/javascript" src="public/vendor/prototype-1.7.3.js"></script>
-    <script type="text/javascript" src="public/vendor/scriptaculous/effects.js"></script>
-    <script type="text/javascript" src="public/vendor/scriptaculous/dragdrop.js"></script>
-    <script type="text/javascript" src="public/vendor/scriptaculous/slider.js"></script>
-
-    <!-- XWiki REST API and widgets -->
-    <script type="text/javascript" src="public/vendor/xwiki/xwiki-min.js"></script>
-    <script type="text/javascript" src="public/vendor/phenotips/Widgets.js"></script>
-    <script type="text/javascript" src="public/vendor/phenotips/DateTimePicker.js"></script>
-    <!-- Open Pedigree bundle -->
-    <script type="text/javascript" src="dist/pedigree.min.js"></script>
-
+    <title>Open Pedigree</title>
+    <!-- The demo editor is localEditor.html; this page only sends you there (with any query string,
+         e.g. ?format=ped). The published site builds its own landing page (scripts/build-site.js). -->
+    <script>location.replace('localEditor.html' + location.search + location.hash);</script>
   </head>
-
-  <body id='body'>
-  <script type="text/javascript">
-    var editor;
-
-    document.observe('dom:loaded',function() {
-      editor = OpenPedigree.initialiseEditor({});
-    });
-  </script>
+  <body>
+    <p>Opening the <a href="localEditor.html">pedigree editor</a>...</p>
   </body>
 </html>
