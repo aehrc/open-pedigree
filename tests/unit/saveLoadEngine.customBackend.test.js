@@ -165,3 +165,87 @@ describe('SaveLoadEngine.save', () => {
         expect(warned).toHaveBeenCalledWith(expect.stringContaining('no backend and no patientDataUrl'));
     });
 });
+
+// A load that brings nothing offers the template chooser - but only on an empty canvas of the
+// current editor: choosing a template replaces what is there (#158).
+describe('SaveLoadEngine.load that brings nothing', () => {
+    let fetchSpy;
+
+    beforeEach(() => {
+        TemplateSelector.mockClear();
+        vi.spyOn(console, 'log').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        delete globalThis.editor;
+    });
+
+    // A backend whose load fails later, when the test says.
+    function failingBackend() {
+        const backend = { fail: null };
+        backend.load = (args) => { backend.fail = args.onFailure; };
+        return backend;
+    }
+
+    it("a backend's failure on an empty canvas offers the template chooser", () => {
+        const backend = failingBackend();
+        const engine = new SaveLoadEngine(backend);
+        globalThis.editor = editorFor(engine, 0);
+        engine.load('');
+        backend.fail();
+        expect(TemplateSelector).toHaveBeenCalledWith(true);
+    });
+
+    it("a backend's failure once the canvas has a pedigree offers nothing", () => {
+        const backend = failingBackend();
+        const engine = new SaveLoadEngine(backend);
+        globalThis.editor = editorFor(engine, 0);
+        engine.load('');
+        globalThis.editor = editorFor(engine, 2);
+        backend.fail();
+        expect(TemplateSelector).not.toHaveBeenCalled();
+    });
+
+    it("a backend's failure once the editor has been replaced offers nothing", () => {
+        const backend = failingBackend();
+        const engine = new SaveLoadEngine(backend);
+        globalThis.editor = editorFor(engine, 0);
+        engine.load('');
+        globalThis.editor = editorFor(new SaveLoadEngine({}), 0);
+        backend.fail();
+        expect(TemplateSelector).not.toHaveBeenCalled();
+    });
+
+    it('the default load, failing on an empty canvas, offers the template chooser', async () => {
+        fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+        const engine = new SaveLoadEngine({});
+        globalThis.editor = editorFor(engine, 0);
+        engine.load('http://example.org/pedigree');
+        await settle();
+        expect(fetchSpy).toHaveBeenCalled();
+        expect(TemplateSelector).toHaveBeenCalledWith(true);
+    });
+
+    it('the default load, failing once the canvas has a pedigree, offers nothing', async () => {
+        fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+        const engine = new SaveLoadEngine({});
+        globalThis.editor = editorFor(engine, 0);
+        engine.load('http://example.org/pedigree');
+        globalThis.editor = editorFor(engine, 2);
+        await settle();
+        expect(fetchSpy).toHaveBeenCalled();
+        expect(TemplateSelector).not.toHaveBeenCalled();
+    });
+
+    it('the default load logs an error showing the template chooser, not left unhandled', async () => {
+        vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        TemplateSelector.mockImplementationOnce(() => { throw new Error('no modal'); });
+        const engine = new SaveLoadEngine({});
+        globalThis.editor = editorFor(engine, 0);
+        engine.load('http://example.org/pedigree');
+        await settle();
+        expect(logged).toHaveBeenCalledWith('Showing the template chooser failed', expect.any(Error));
+    });
+});

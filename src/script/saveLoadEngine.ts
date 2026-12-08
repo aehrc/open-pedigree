@@ -99,7 +99,6 @@ export default class SaveLoadEngine {
           if (jsonData.trim()) {
             console.log('[LOAD] recived JSON: ' + JSON.stringify(jsonData));
             args.onSuccess(jsonData);
-            jsonData = editor.getVersionUpdater().updateToCurrentVersion(jsonData);
             didLoadData = true;
           }
         } catch (err) {
@@ -109,8 +108,11 @@ export default class SaveLoadEngine {
       .catch(err => console.log('[LOAD] Fetch error: ' + err))
       .finally(() => {
         if (!didLoadData) {
-          new TemplateSelector(true);
+          this._offerTemplates();
         }
+      })
+      .catch((err) => {
+        console.error('Showing the template chooser failed', err);
       });
   }
 
@@ -305,6 +307,17 @@ export default class SaveLoadEngine {
   }
 
   /**
+   * The template chooser, for a load that brought nothing - unless this editor has been replaced,
+   * or the canvas already has a pedigree (the host's, or one the user started while the load was
+   * out): choosing a template would replace it.
+   */
+  _offerTemplates(): void {
+    if (editor && editor.getSaveLoadEngine() === this && editor._graphIsEmpty()) {
+      new TemplateSelector(true);
+    }
+  }
+
+  /**
    * Returns what the backend's load returns: a Promise when the backend loads asynchronously and
    * says when it's done (e.g. createTransportBackend), which the editor waits for before letting
    * the user in.
@@ -315,18 +328,14 @@ export default class SaveLoadEngine {
       return this._loadFunction({
         patientDataUrl: patientDataUrl,
         onSuccess: this._displayData.bind(this),
-        onFailure: () => { new TemplateSelector(true); }
+        onFailure: () => { this._offerTemplates(); }
       });
     } else {
       // Nothing to load: the template chooser, once the constructor is done - unless this editor
       // has been replaced, or the host has put a pedigree on the canvas by then. That covers one
       // added straight after initialiseEditor, in the same task; one the host adds later (after an
       // await or a fetch) gets the chooser over it, so such a host should pass a backend instead.
-      Promise.resolve().then(() => {
-        if (editor && editor.getSaveLoadEngine() === this && editor._graphIsEmpty()) {
-          new TemplateSelector(true);
-        }
-      }).catch((err) => {
+      Promise.resolve().then(() => this._offerTemplates()).catch((err) => {
         console.error('Showing the template chooser failed', err);
       });
     }
