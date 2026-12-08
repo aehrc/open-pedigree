@@ -115,8 +115,11 @@ export default class SaveLoadEngine {
   constructor(options: any) {
     this._saveFunction = options.save || this._defaultSaveFunction.bind(this);
     this._loadFunction = options.load || this._defaultLoadFunction.bind(this);
-    this._customBackend = (this._saveFunction.toString() !== this._defaultSaveFunction.toString())
-      && (this._loadFunction.toString() !== this._defaultLoadFunction.toString());
+    // Whether the host supplied its own backend. (Not by comparing the functions' text: the
+    // defaults are bound, and a bound function's text is always "[native code]", so every editor
+    // looked custom - one with no backend and no patientDataUrl then fetched its own page, and
+    // put up the template chooser only once that fetch came back.)
+    this._customBackend = Boolean(options.save && options.load);
     this._saveInProgress = false;
   }
 
