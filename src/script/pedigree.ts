@@ -113,7 +113,7 @@ export default class PedigreeEditor {
     if (backend.save === undefined || typeof backend.save !== 'function') {
       console.error('No "save" function provided for backend');
     }
-    if (backend.load === undefined || typeof backend.save !== 'function') {
+    if (backend.load === undefined || typeof backend.load !== 'function') {
       console.error('No "load" function provided for backend');
     }
 

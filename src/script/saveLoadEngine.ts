@@ -113,10 +113,15 @@ export default class SaveLoadEngine {
   }
 
   constructor(options: any) {
-    this._saveFunction = options.save || this._defaultSaveFunction.bind(this);
-    this._loadFunction = options.load || this._defaultLoadFunction.bind(this);
-    this._customBackend = (this._saveFunction.toString() !== this._defaultSaveFunction.toString())
-      && (this._loadFunction.toString() !== this._defaultLoadFunction.toString());
+    // A host's save/load only if it is a function (as _customBackend below), not any truthy value.
+    this._saveFunction = typeof options.save === 'function' ? options.save : this._defaultSaveFunction.bind(this);
+    this._loadFunction = typeof options.load === 'function' ? options.load : this._defaultLoadFunction.bind(this);
+    // Whether the host supplied its own load, which load() then asks even without a
+    // patientDataUrl. (Not by comparing the functions' text: the defaults are bound, and a bound
+    // function's text is always "[native code]", so every editor looked custom - one with no
+    // backend and no patientDataUrl then fetched its own page, and put up the template chooser
+    // only once that fetch came back.)
+    this._customBackend = typeof options.load === 'function';
     this._saveInProgress = false;
   }
 
@@ -298,7 +303,17 @@ export default class SaveLoadEngine {
         onFailure: () => { new TemplateSelector(true); }
       });
     } else {
-      new TemplateSelector(true);
+      // Nothing to load: the template chooser, once the constructor is done - unless this editor
+      // has been replaced, or the host has put a pedigree on the canvas by then. That covers one
+      // added straight after initialiseEditor, in the same task; one the host adds later (after an
+      // await or a fetch) gets the chooser over it, so such a host should pass a backend instead.
+      Promise.resolve().then(() => {
+        if (editor && editor.getSaveLoadEngine() === this && editor._graphIsEmpty()) {
+          new TemplateSelector(true);
+        }
+      }).catch((err) => {
+        console.error('Showing the template chooser failed', err);
+      });
     }
   }
 }
