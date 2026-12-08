@@ -261,7 +261,8 @@ export default class SaveLoadEngine {
       return;
     }
     // No host save and no patientDataUrl: nowhere to save to. (The default save would POST to
-    // fetch(''), the page's own address - Close with autosave on, and autosave, both get here.)
+    // fetch(''), the page's own address - the Save button, Close with autosave on, and
+    // autosave all get here.)
     // Warned once: autosave gets here on every edit.
     if (!patientDataUrl && !this._customSave) {
       if (!this._warnedNoSaveTarget) {

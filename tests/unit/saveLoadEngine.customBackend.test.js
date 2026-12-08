@@ -162,5 +162,6 @@ describe('SaveLoadEngine.save', () => {
     it('with a save that is not a function and no patientDataUrl, saves nothing', () => {
         new SaveLoadEngine({ save: 'not a function', load: vi.fn() }).save('');
         expect(fetchSpy).not.toHaveBeenCalled();
+        expect(warned).toHaveBeenCalledWith(expect.stringContaining('no backend and no patientDataUrl'));
     });
 });
