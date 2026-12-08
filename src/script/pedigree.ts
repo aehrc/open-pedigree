@@ -238,9 +238,9 @@ export default class PedigreeEditor {
     var saveButton = document.getElementById('action-save');
     saveButton && saveButton.addEventListener('click', function(event: any) {
       editor.getView().unmarkAll();
-      if (patientDataUrl) {
-        editor.getSaveLoadEngine().save(patientDataUrl);
-      }
+      // save() decides whether there is anywhere to save to: a host's backend.save needs no
+      // patientDataUrl.
+      editor.getSaveLoadEngine().save(patientDataUrl);
     });
 
     var templatesButton = document.getElementById('action-templates');

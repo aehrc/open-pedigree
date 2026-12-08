@@ -107,3 +107,61 @@ describe('SaveLoadEngine.load without a patientDataUrl', () => {
         expect(TemplateSelector).not.toHaveBeenCalled();
     });
 });
+
+// save(): the default save POSTs to patientDataUrl, so with no host save and no patientDataUrl
+// there is nowhere to save to - it must not POST to fetch(''), the page's own address. Close
+// (with autosave on) and autosave both call save('') in such an editor.
+describe('SaveLoadEngine.save', () => {
+    let fetchSpy;
+    let warned;
+
+    beforeEach(() => {
+        fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({});
+        warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        vi.spyOn(console, 'log').mockImplementation(() => {});
+        document.body.innerHTML =
+            '<div id="canvas"><svg><rect class="panning-background"></rect><g></g></svg></div>';
+        // (jsdom has no layout, so no getBBox; the saved image's viewBox needs one)
+        document.querySelector('#canvas svg').getBBox = () => ({ x: 0, y: 0, width: 10, height: 10 });
+        globalThis.editor = {
+            isAwaitingFirstLoad: () => false,
+            getGraph: () => ({ toJSON: () => ({ people: [] }) }),
+            getView: () => ({ withoutPatterns: (f) => f(), withoutGenerationNumbering: (f) => f() })
+        };
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        delete globalThis.editor;
+        document.body.innerHTML = '';
+    });
+
+    it('with no backend and no patientDataUrl, saves nothing and says why, once', () => {
+        const engine = new SaveLoadEngine({});
+        engine.save('');
+        engine.save('');
+        engine.save('');
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(warned).toHaveBeenCalledTimes(1);
+        expect(warned).toHaveBeenCalledWith(expect.stringContaining('no backend and no patientDataUrl'));
+    });
+
+    it('with no backend but a patientDataUrl, POSTs to it', () => {
+        new SaveLoadEngine({}).save('http://example.org/pedigree');
+        expect(fetchSpy).toHaveBeenCalledWith('http://example.org/pedigree', expect.objectContaining({ method: 'POST' }));
+    });
+
+    it('with a backend, calls its save even without a patientDataUrl', () => {
+        const save = vi.fn();
+        new SaveLoadEngine({ save, load: vi.fn() }).save('');
+        expect(save).toHaveBeenCalledTimes(1);
+        expect(save.mock.calls[0][0]).toMatchObject({ patientDataUrl: '', jsonData: { people: [] } });
+        expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('with a save that is not a function and no patientDataUrl, saves nothing', () => {
+        new SaveLoadEngine({ save: 'not a function', load: vi.fn() }).save('');
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(warned).toHaveBeenCalledWith(expect.stringContaining('no backend and no patientDataUrl'));
+    });
+});
