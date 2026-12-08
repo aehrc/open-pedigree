@@ -65,6 +65,8 @@ export default class SaveLoadEngine {
   _saveFunction: any;
   _loadFunction: any;
   _customBackend: any;
+  _customSave: boolean;
+  _warnedNoSaveTarget = false;
   _saveInProgress: any;
 
   _defaultSaveFunction(args: any): void {
@@ -122,6 +124,8 @@ export default class SaveLoadEngine {
     // backend and no patientDataUrl then fetched its own page, and put up the template chooser
     // only once that fetch came back.)
     this._customBackend = typeof options.load === 'function';
+    // The same for save: without a host's save and a patientDataUrl there is nowhere to save to.
+    this._customSave = typeof options.save === 'function';
     this._saveInProgress = false;
   }
 
@@ -254,6 +258,16 @@ export default class SaveLoadEngine {
 
   save(patientDataUrl: any): void {
     if (this._saveInProgress) {
+      return;
+    }
+    // No host save and no patientDataUrl: nowhere to save to. (The default save would POST to
+    // fetch(''), the page's own address - Close with autosave on, and autosave, both get here.)
+    // Warned once: autosave gets here on every edit.
+    if (!patientDataUrl && !this._customSave) {
+      if (!this._warnedNoSaveTarget) {
+        this._warnedNoSaveTarget = true;
+        console.warn('[SAVE] Skipped: no backend and no patientDataUrl to save to');
+      }
       return;
     }
     // Saving before the stored pedigree has loaded would overwrite it (an autosave, or a host's
