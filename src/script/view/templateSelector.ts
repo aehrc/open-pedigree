@@ -20,7 +20,7 @@ export default class TemplateSelector {
     this.mainDiv.className = 'template-picture-container';
     this.mainDiv.textContent = 'Loading list of templates...';
     const closeShortcut = isStartupTemplateSelector ? [] : ['Esc'];
-    this.dialog = new NativeModal(this.mainDiv, {close: {method : this.hide.bind(this), keys : closeShortcut}}, {extraClassName: 'pedigree-template-chooser', title: 'Please select a pedigree template', displayCloseButton: !isStartupTemplateSelector, verticalPosition: 'top'});
+    this.dialog = new NativeModal(this.mainDiv, {close: {method : this.hide.bind(this), keys : closeShortcut}}, {extraClassName: 'pedigree-template-chooser' + (isStartupTemplateSelector ? ' pedigree-template-chooser-startup' : ''), title: 'Please select a pedigree template', displayCloseButton: !isStartupTemplateSelector, verticalPosition: 'top'});
     isStartupTemplateSelector && this.dialog.show();
 
     this.mainDiv.replaceChildren();

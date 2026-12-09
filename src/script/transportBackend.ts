@@ -1,5 +1,5 @@
 import URI from 'urijs';
-import TemplateSelector from './view/templateSelector';
+import { canvasIsEmpty, offerStartupTemplates } from 'pedigree/view/startupTemplates';
 import PedigreeExportModule from './model/export';
 
 // (export.ts's default export is typed as a function; its methods are added to it)
@@ -47,19 +47,6 @@ export const NOT_SENT_MESSAGE = 'The pedigree could not be sent back (the page t
   + 'Save again, or use Export to keep a copy.';
 
 const IMPORT_FORMATS = ['fhir', 'fhir_v1', 'GA4GH', 'PED', 'PEDX', 'DADA2', 'DADA2X'];
-
-// Whether the editor's canvas has no pedigree yet (its own rule, when it has one).
-function canvasIsEmpty(): boolean {
-  const editor = (window as any).editor;
-  if (!editor) {
-    return true;
-  }
-  if (typeof editor._graphIsEmpty === 'function') {
-    return editor._graphIsEmpty();
-  }
-  const graph = editor.getGraph && editor.getGraph();
-  return !graph || graph.getMaxNodeId() < 0;
-}
 
 // Runs `then` on a value, or once a Promise of it resolves; `fail` on a throw or rejection. A plain
 // value is handled straight away, so a synchronous transport behaves synchronously. An error in
@@ -207,13 +194,14 @@ export function createTransportBackend(transport: PedigreeTransport): any {
     },
 
     load: function (args: any) {
+      // (called as the SaveLoadEngine's _loadFunction, so `this` is the engine)
+      const engine = this;
       const options = parseLocalUrl(args.patientDataUrl);
       if (!options) {
-        new TemplateSelector(true);
+        offerStartupTemplates(engine);
         return;
       }
       console.log('initiating load process : ' + options.key + ' as ' + options.format);
-      const engine = this;
       const thisLoad = ++currentLoad;
       // A fresh load forgets the last one's context: a save goes back with what this one got.
       backend._context = undefined;
@@ -236,9 +224,7 @@ export function createTransportBackend(transport: PedigreeTransport): any {
       };
       const nothing = (err: any) => settled(() => {
         console.warn('[LOAD] nothing received: ' + options.key, err);
-        if (canvasIsEmpty()) {
-          new TemplateSelector(true);
-        }
+        offerStartupTemplates(engine);
       });
       settle(() => transport.receive(options.key), (data) => settled(() => {
         backend._context = data && data.context ? data.context : undefined;
@@ -272,9 +258,8 @@ export function createTransportBackend(transport: PedigreeTransport): any {
               }
             } else {
               jsonData = (window as any).editor.getVersionUpdater().updateToCurrentVersion(jsonData);
-              engine.createGraphFromSerializedData(jsonData);
-              // the createGraphFromSerializedData method will clear if it errors
-              clear = false;
+              // (false if it failed: it has alerted and cleared the canvas, so offer the templates)
+              clear = !engine.createGraphFromSerializedData(jsonData);
             }
           }
         }
@@ -288,7 +273,8 @@ export function createTransportBackend(transport: PedigreeTransport): any {
         console.log('Clearing graph');
       }
       if (clear) {
-        new TemplateSelector(true);
+        // (even over what the failed load left: a failed load clears to a lone placeholder)
+        offerStartupTemplates(engine, true);
       }
     },
   };

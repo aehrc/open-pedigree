@@ -113,6 +113,11 @@ const probandName = (page) => page.evaluate(() => {
 const visibleTemplateChoosers = (page) => page.evaluate(() => Array.from(document.querySelectorAll('.template-picture-container'))
   .filter((el) => el.offsetParent !== null).length);
 
+// Closes the template choosers showing (the page's own editor's): a new editor offers its own
+// only when no startup chooser is showing, rather than stacking a second on top (#163).
+const closeTemplateChoosers = (page) => page.evaluate(() => document.querySelectorAll('.pedigree-template-chooser')
+  .forEach((box) => { box.closest('.msdialog-modal-container').style.display = 'none'; }));
+
 const coverShown = (page) => page.evaluate(() => Array.from(document.querySelectorAll('.pedigree-loading-cover')).length);
 
 // Whether the topmost element at the toolbar's corner and at the page's centre is the cover.
@@ -257,10 +262,26 @@ test('with nothing stored, the template chooser is shown once the Questionnaire 
   await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
   await retireAutoCreatedEditor(page);
   await routeQuestionnaire(page, { delayMs: 300 });
-  const choosersBefore = await visibleTemplateChoosers(page);
+  await closeTemplateChoosers(page);
   await newEditor(page, {});
 
-  await expect.poll(() => visibleTemplateChoosers(page), { timeout: 10000 }).toBe(choosersBefore + 1);
+  await expect.poll(() => visibleTemplateChoosers(page), { timeout: 10000 }).toBe(1);
+});
+
+test("a new editor with nothing stored doesn't stack a chooser on one already showing", async ({ page }) => {
+  page.on('dialog', (dialog) => dialog.dismiss());
+  await page.goto('/localEditor.html');
+  await expect(page.locator('#canvas svg')).toBeVisible({ timeout: 10000 });
+  await page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEY);
+  await retireAutoCreatedEditor(page);
+  await routeQuestionnaire(page, { delayMs: 300 });
+  // (the page's own editor's chooser is still up: picking from it loads into the new editor)
+  expect(await visibleTemplateChoosers(page)).toBe(1);
+  await newEditor(page, {});
+
+  await expect.poll(() => page.evaluate(() => !window.editor.isAwaitingFirstLoad()), { timeout: 10000 }).toBe(true);
+  await page.waitForTimeout(500);
+  expect(await visibleTemplateChoosers(page)).toBe(1);
 });
 
 test('an import that fails while waiting leaves the canvas empty, so the stored pedigree still loads', async ({ page }) => {
@@ -329,10 +350,10 @@ test('a backend that throws on the deferred load gets the template chooser, and 
   await routeQuestionnaire(page, { delayMs: 200 });
   const errors = [];
   page.on('console', (msg) => { if (msg.type() === 'error') errors.push(msg.text()); });
-  const choosersBefore = await visibleTemplateChoosers(page);
+  await closeTemplateChoosers(page);
   await newEditor(page, { backend: 'throws' });
 
-  await expect.poll(() => visibleTemplateChoosers(page), { timeout: 10000 }).toBe(choosersBefore + 1);
+  await expect.poll(() => visibleTemplateChoosers(page), { timeout: 10000 }).toBe(1);
   expect(errors.some((text) => text.includes('Loading the stored pedigree failed'))).toBe(true);
   expect(await page.evaluate(() => window.editor.isAwaitingFirstLoad())).toBe(false);
   expect(await coverShown(page)).toBe(0);
