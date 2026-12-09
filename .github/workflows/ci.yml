@@ -37,4 +37,13 @@ jobs:
           # (not the two whole-page screenshot comparisons: their baselines were made on a
           # developer's machine, whose fonts differ from the runner's; their other checks still run)
           npx playwright test --ignore-snapshots
+      # (when a step fails, what the e2e run left: a screenshot and a trace of each failed test -
+      # open a trace with `npx playwright show-trace <trace.zip>`)
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-test-results
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
       - run: npm test

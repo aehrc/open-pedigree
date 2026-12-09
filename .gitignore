@@ -66,3 +66,7 @@ dist/
 .idea
 .claude/settings.local.json
 _site/
+
+# Playwright output
+test-results/
+playwright-report/
