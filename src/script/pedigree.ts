@@ -40,6 +40,10 @@ import Legend from 'pedigree/view/legend';
 import { DEFAULT_QUESTIONNAIRE } from 'pedigree/questionnaire/defaultQuestionnaire';
 import GA4GHFHIRConverter from 'pedigree/GA4GHFHIRConverter';
 
+// Close, with autosave on but nowhere to save to (no backend.save, no patientDataUrl).
+const CLOSE_WITHOUT_SAVE_TARGET_MESSAGE =
+  'This pedigree can\'t be saved here, so your changes will be lost. Close anyway?';
+
 // How long the first load waits for a questionnaireUrl fetch before reading the pedigree against
 // the built-in default (option questionnaireWaitMs; see pedigree-editor-load-after-questionnaire).
 // setTimeout takes at most 2^31-1 ms; a longer delay fires at once.
@@ -283,6 +287,17 @@ export default class PedigreeEditor {
     var closeButton = document.getElementById('action-close');
     closeButton && closeButton.addEventListener('click', function(event: any) {
       if (enableAutosave) {
+        // With nowhere to save to, say so before leaving - not only the browser's generic
+        // "leave site?" - and, once the user agrees, don't ask again on the way out.
+        if (!editor.getSaveLoadEngine().canSave(patientDataUrl)) {
+          if (!confirm(CLOSE_WITHOUT_SAVE_TARGET_MESSAGE)) {
+            return;
+          }
+          editor.flagClosing(true);
+          // (and back on if the page is still here: a window.close() the browser refused, or a
+          // returnUrl that's only a #hash - a real navigation has asked its beforeunload by then)
+          setTimeout(() => editor.flagClosing(false), 1000);
+        }
         editor.getSaveLoadEngine().save(patientDataUrl);
       }
       if (returnUrl === '#CloseWindow'){

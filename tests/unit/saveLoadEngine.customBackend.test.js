@@ -248,4 +248,62 @@ describe('SaveLoadEngine.load that brings nothing', () => {
         await settle();
         expect(logged).toHaveBeenCalledWith('Showing the template chooser failed', expect.any(Error));
     });
+
+    // The default load's REST response: the pedigree as the text of <property name="data">.
+    const restResponse = (data) => ({ text: () => Promise.resolve(`<doc><property name="data"><value>${data}</value></property></doc>`) });
+
+    // An editor for `engine` whose canvas a failed draw clears to a lone placeholder (as the real
+    // createGraphFromSerializedData does, returning false).
+    function editorDrawing(engine, draws) {
+        let nodes = 0;
+        engine.createGraphFromSerializedData = vi.fn(() => { nodes = 1; return draws; });
+        return {
+            getSaveLoadEngine: () => engine,
+            _graphIsEmpty: () => nodes === 0,
+            getVersionUpdater: () => ({ updateToCurrentVersion: (d) => d })
+        };
+    }
+
+    it('the default load offers the template chooser after stored data that fails to draw, over the placeholder', async () => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(restResponse('BROKEN'));
+        const engine = new SaveLoadEngine({});
+        globalThis.editor = editorDrawing(engine, false);
+        engine.load('http://example.org/pedigree');
+        await settle();
+        expect(engine.createGraphFromSerializedData).toHaveBeenCalledWith('BROKEN');
+        expect(TemplateSelector).toHaveBeenCalledWith(true);
+    });
+
+    it('the default load offers the template chooser after stored data whose drawing throws', async () => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(restResponse('BROKEN'));
+        const engine = new SaveLoadEngine({});
+        globalThis.editor = editorDrawing(engine, false);
+        // (part drawn, then the version updater throws)
+        globalThis.editor.getVersionUpdater = () => ({ updateToCurrentVersion: () => {
+            engine.createGraphFromSerializedData();
+            throw new Error('unreadable version');
+        } });
+        engine.load('http://example.org/pedigree');
+        await settle();
+        expect(TemplateSelector).toHaveBeenCalledWith(true);
+    });
+
+    it('the default load offers nothing after stored data that draws', async () => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(restResponse('GOOD'));
+        const engine = new SaveLoadEngine({});
+        globalThis.editor = editorDrawing(engine, true);
+        engine.load('http://example.org/pedigree');
+        await settle();
+        expect(engine.createGraphFromSerializedData).toHaveBeenCalledWith('GOOD');
+        expect(TemplateSelector).not.toHaveBeenCalled();
+    });
+});
+
+describe('SaveLoadEngine.canSave', () => {
+    it('is true with a patientDataUrl or a host save, false with neither', () => {
+        expect(new SaveLoadEngine({}).canSave('')).toBe(false);
+        expect(new SaveLoadEngine({}).canSave('http://example.org/pedigree')).toBe(true);
+        expect(new SaveLoadEngine({ save: vi.fn(), load: vi.fn() }).canSave('')).toBe(true);
+        expect(new SaveLoadEngine({ save: 'not a function' }).canSave('')).toBe(false);
+    });
 });
