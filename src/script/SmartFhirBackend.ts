@@ -1,4 +1,5 @@
 import PedigreeExport from 'pedigree/model/export';
+import { canvasIsEmpty, offerStartupTemplates } from 'pedigree/view/startupTemplates';
 
 const GA4GH_PEDIGREE_PROFILE = 'http://purl.org/ga4gh/pedigree-fhir-ig/StructureDefinition/Pedigree';
 const SESSION_KEY_PREFIX = 'smart_composition_';
@@ -134,35 +135,24 @@ export default class SmartFhirBackend {
             });
     }
 
-    load(args: any): void {
+    /**
+     * Returns a Promise settled once the load is done, so the editor keeps its loading cover up
+     * until then (as for the transport backend): nobody draws on a canvas a late import would
+     * then land on, or that a failed one would hold as "what the failure left".
+     */
+    load(args: any): Promise<void> {
         const me = this;
 
-        me._resolvePatientId()
+        return me._resolvePatientId()
             .then(patientId => {
                 const url = 'Composition?subject=Patient/' + encodeURIComponent(patientId)
                     + '&_profile=' + encodeURIComponent(GA4GH_PEDIGREE_PROFILE)
                     + '&_sort=-date&_count=1';
                 return me._client.request(url);
             })
-            .then((bundle: any) => {
-                const entries = bundle && bundle.entry;
-                if (!entries || entries.length === 0) {
-                    args.onFailure();
-                    return;
-                }
-                const composition = entries[0].resource;
-                if (composition && composition.id) {
-                    me._storeCompositionId(composition.id);
-                }
-                const jsonData = JSON.stringify(composition);
-                const sle = (window as any).editor && (window as any).editor.getSaveLoadEngine();
-                if (sle && sle.createGraphFromImportData) {
-                    sle.createGraphFromImportData(jsonData, 'GA4GH', {}, false, true);
-                } else {
-                    args.onSuccess(jsonData);
-                }
-            })
-            .catch((err: any) => {
+            // (the second callback: only the patient and Composition requests' errors - one from
+            // drawing what came back is handled in _displayComposition, not reported again here)
+            .then((bundle: any) => me._displayComposition(bundle, args), (err: any) => {
                 const status = err && (err.status || (err.response && err.response.status));
                 if (status === 401) {
                     me._showRelaunchMessage();
@@ -170,7 +160,48 @@ export default class SmartFhirBackend {
                     console.error('[SmartFhirBackend] load error:', err);
                     args.onFailure();
                 }
+            })
+            .catch((err: any) => {
+                console.error('[SmartFhirBackend] showing the stored pedigree failed:', err);
             });
+    }
+
+    // Draws the latest Composition `bundle` holds, or offers the templates when there is none.
+    _displayComposition(bundle: any, args: any): void {
+        const entries = bundle && bundle.entry;
+        if (!entries || entries.length === 0) {
+            args.onFailure();
+            return;
+        }
+        const composition = entries[0].resource;
+        if (composition && composition.id) {
+            this._storeCompositionId(composition.id);
+        }
+        const sle = (window as any).editor && (window as any).editor.getSaveLoadEngine();
+        if (!sle || typeof sle.createGraphFromImportData !== 'function') {
+            // (no editor to draw in)
+            args.onFailure();
+            return;
+        }
+        // (only a stored Composition that lands on an empty canvas is held: anything else on it
+        // is the user's, which a save must still store)
+        const canvasWasEmpty = canvasIsEmpty();
+        let imported = false;
+        try {
+            imported = Boolean(sle.createGraphFromImportData(JSON.stringify(composition), 'GA4GH', {}, false, true));
+        } catch (err) {
+            console.error('[SmartFhirBackend] importing the stored Composition failed:', err);
+        }
+        if (imported) {
+            return;
+        }
+        // A stored Composition that couldn't be imported (it has alerted, or thrown part-way):
+        // nothing automatic saves over it - a save PUTs to its id - until the canvas changes, and
+        // the template chooser is offered, even over what a part-way import left.
+        if (canvasWasEmpty && typeof sle.holdAfterFailedLoad === 'function') {
+            sle.holdAfterFailedLoad();
+        }
+        offerStartupTemplates(sle, true);
     }
 
     _showRelaunchMessage(): void {

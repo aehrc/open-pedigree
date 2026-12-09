@@ -172,3 +172,49 @@ test.describe('smartEditor — scope degradation', () => {
         expect(await page.locator('#smart-auth-error').count()).toBe(0);
     });
 });
+
+test.describe("smartEditor — a stored Composition that can't be imported", () => {
+    // (a Composition whose sections name no one: the GA4GH import can't build a pedigree from it)
+    const UNIMPORTABLE = {
+        resourceType: 'Composition', id: 'comp-broken', status: 'final',
+        meta: { profile: ['http://purl.org/ga4gh/pedigree-fhir-ig/StructureDefinition/Pedigree'] },
+        section: [{ title: 'nonsense', entry: [{ reference: 'Nobody/none' }] }]
+    };
+
+    test('offers the template chooser, and Save asks before replacing it (#170)', async ({ page }) => {
+        const dialogs = [];
+        page.on('dialog', (d) => { dialogs.push({ type: d.type(), message: d.message() }); return d.dismiss(); });
+        await stubSmartClient(page, { composition: UNIMPORTABLE });
+        await page.goto('/smartEditor.html');
+        await expect(page.locator('#canvas svg')).toBeVisible({ timeout: 15000 });
+
+        await expect.poll(() => dialogs.some((d) => d.type === 'alert' && d.message.includes('Error importing pedigree')), { timeout: 10000 }).toBe(true);
+        await expect.poll(() => page.evaluate(() => Array.from(document.querySelectorAll('.pedigree-template-chooser-startup'))
+            .some((box) => box.closest('.msdialog-modal-container').style.display !== 'none'))).toBe(true);
+        expect(await page.evaluate(() => window.editor.getSaveLoadEngine().unchangedSinceFailedLoad())).toBe(true);
+
+        // (the toolbar is under the chooser: Save as its button does)
+        await page.evaluate(() => document.getElementById('action-save').click());
+        await expect.poll(() => dialogs.filter((d) => d.type === 'confirm').length).toBe(1);
+        await page.waitForTimeout(500);
+        expect(await page.evaluate(() => window.__smartStubLastPost__)).toBeNull();
+    });
+
+    test('a template chosen after the failed import is linked to the context patient', async ({ page }) => {
+        page.on('dialog', (d) => d.dismiss());
+        await stubSmartClient(page, {
+            patientId: 'p-new',
+            patient: { resourceType: 'Patient', id: 'p-new', name: [{ use: 'official', given: ['Jane'], family: 'Smith' }] },
+            composition: UNIMPORTABLE,
+        });
+        await page.goto('/smartEditor.html');
+        await expect(page.locator('#canvas svg')).toBeVisible({ timeout: 15000 });
+
+        await page.waitForFunction(() => !!document.querySelector('.pedigree-template-chooser-startup .picture-box'), { timeout: 10000 });
+        await page.evaluate(() => document.querySelector('.pedigree-template-chooser-startup .picture-box').click());
+
+        await expect.poll(() => page.evaluate(() => window.editor.getGraph().DG.GG.properties[0].fName || ''), { timeout: 5000 }).toBe('Jane');
+        // (a pedigree of the user's own now: autosave and Save as usual)
+        expect(await page.evaluate(() => window.editor.getSaveLoadEngine().unchangedSinceFailedLoad())).toBe(false);
+    });
+});
