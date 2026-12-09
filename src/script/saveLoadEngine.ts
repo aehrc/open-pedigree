@@ -86,6 +86,9 @@ export default class SaveLoadEngine {
 
   _defaultLoadFunction(args: any): void {
     var didLoadData = false;
+    // (data that came but couldn't be drawn: the canvas may hold what the failure left, such as
+    // the lone placeholder a failed draw clears to)
+    var drawFailed = false;
 
     document.dispatchEvent(new CustomEvent('pedigree:load:start'));
     fetch(args.patientDataUrl, { method: 'GET' })
@@ -98,8 +101,12 @@ export default class SaveLoadEngine {
           var jsonData = unescapeRestData(rawdata);
           if (jsonData.trim()) {
             console.log('[LOAD] recived JSON: ' + JSON.stringify(jsonData));
-            args.onSuccess(jsonData);
-            didLoadData = true;
+            // (assumed failed until drawn: onSuccess may return false, or throw)
+            drawFailed = true;
+            if (args.onSuccess(jsonData) !== false) {
+              drawFailed = false;
+              didLoadData = true;
+            }
           }
         } catch (err) {
           console.log('[LOAD] Error parsing response: ' + err);
@@ -108,7 +115,8 @@ export default class SaveLoadEngine {
       .catch(err => console.log('[LOAD] Fetch error: ' + err))
       .finally(() => {
         if (!didLoadData) {
-          offerStartupTemplates(this);
+          // (even over the placeholder a failed draw leaves)
+          offerStartupTemplates(this, drawFailed);
         }
       })
       .catch((err) => {
@@ -258,6 +266,12 @@ export default class SaveLoadEngine {
     this._saveInProgress = status;
   }
 
+  // Whether save() has anywhere to save to: a host's backend.save, or a patientDataUrl for the
+  // default save.
+  canSave(patientDataUrl: any): boolean {
+    return Boolean(patientDataUrl) || this._customSave;
+  }
+
   save(patientDataUrl: any): void {
     if (this._saveInProgress) {
       return;
@@ -266,7 +280,7 @@ export default class SaveLoadEngine {
     // fetch(''), the page's own address - the Save button, Close with autosave on, and
     // autosave all get here.)
     // Warned once: autosave gets here on every edit.
-    if (!patientDataUrl && !this._customSave) {
+    if (!this.canSave(patientDataUrl)) {
       if (!this._warnedNoSaveTarget) {
         this._warnedNoSaveTarget = true;
         console.warn('[SAVE] Skipped: no backend and no patientDataUrl to save to');
@@ -300,10 +314,12 @@ export default class SaveLoadEngine {
     backgroundParent.insertBefore(background, backgroundPosition);
   }
 
-  _displayData(jsonData: any): void {
-    this.createGraphFromSerializedData(
+  // False if the data couldn't be drawn (createGraphFromSerializedData has then alerted and
+  // cleared the canvas).
+  _displayData(jsonData: any): boolean {
+    return this.createGraphFromSerializedData(
       editor.getVersionUpdater().updateToCurrentVersion(jsonData)
-    );
+    ) !== false;
   }
 
   /**
