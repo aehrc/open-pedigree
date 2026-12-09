@@ -209,11 +209,13 @@ test('an implementer Questionnaire fully replaces the built-in default - fields 
 });
 
 test('questionnaireUrl fetch success rebuilds the entire node menu from the fetched Questionnaire', async ({ page }) => {
+  // The fetch is answered only once the test has seen the state before it (the built-in default
+  // in effect) - not after a fixed delay, which a busy machine outran (#159).
+  let answerFetch;
+  const fetchAnswered = new Promise((resolve) => { answerFetch = resolve; });
   await page.route('**/fhir/Questionnaire/remote-demo', async (route) => {
-    // A small artificial delay so the "default Questionnaire in effect until the fetch
-    // resolves" intermediate state below is reliably observable, not a race.
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MINIMAL_QUESTIONNAIRE) });
+    await fetchAnswered;
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MINIMAL_QUESTIONNAIRE) });
   });
   page.on('dialog', dialog => dialog.dismiss());
   await page.goto('/localEditor.html');
@@ -234,6 +236,7 @@ test('questionnaireUrl fetch success rebuilds the entire node menu from the fetc
     window.editor.getNodeMenu().show(map[id], 100, 100);
   });
   await expect(page.locator(`${VISIBLE_MENU} .field-comments`)).toBeAttached();
+  answerFetch();
 
   // Once the fetch resolves, the entire menu is rebuilt from the fetched Questionnaire.
   await expect(async () => {
