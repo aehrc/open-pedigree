@@ -260,6 +260,7 @@ describe('SaveLoadEngine.load that brings nothing', () => {
         return {
             getSaveLoadEngine: () => engine,
             _graphIsEmpty: () => nodes === 0,
+            getGraph: () => ({ toJSON: () => ({ nodes }) }),
             getVersionUpdater: () => ({ updateToCurrentVersion: (d) => d })
         };
     }
@@ -307,3 +308,58 @@ describe('SaveLoadEngine.canSave', () => {
         expect(new SaveLoadEngine({ save: 'not a function' }).canSave('')).toBe(false);
     });
 });
+
+// After a stored pedigree that couldn't be drawn, an automatic save holds off while the canvas still
+// holds just what the failure left - compared, so a change undone back to it is no change (#169).
+describe('SaveLoadEngine.unchangedSinceFailedLoad', () => {
+    let canvas;
+
+    beforeEach(() => {
+        canvas = { people: ['placeholder'] };
+        globalThis.editor = { getGraph: () => ({ toJSON: () => canvas }) };
+    });
+
+    afterEach(() => {
+        delete globalThis.editor;
+    });
+
+    it('is false until a load fails', () => {
+        expect(new SaveLoadEngine({}).unchangedSinceFailedLoad()).toBe(false);
+    });
+
+    it('holds while the canvas is what the failed load left, then not once it changes', () => {
+        const engine = new SaveLoadEngine({});
+        engine.holdAfterFailedLoad();
+        expect(engine.unchangedSinceFailedLoad()).toBe(true);
+        canvas = { people: ['placeholder'] }; // (the same content, a new object: an undo or redo with nowhere to go)
+        expect(engine.unchangedSinceFailedLoad()).toBe(true);
+        canvas = { people: ['Mine'] };
+        expect(engine.unchangedSinceFailedLoad()).toBe(false);
+        // (and stays released: the user's pedigree, even if they later undo back to the placeholder)
+        canvas = { people: ['placeholder'] };
+        expect(engine.unchangedSinceFailedLoad()).toBe(false);
+    });
+
+    // An editor whose graph can't read anything (fromJSON throws), for createGraphFromSerializedData.
+    function editorThatCantDraw(engine) {
+        globalThis.alert = vi.fn();
+        globalThis.editor = {
+            getSaveLoadEngine: () => engine,
+            getGraph: () => ({ fromJSON: () => { throw new Error('unreadable'); }, toJSON: () => ({ people: [] }) }),
+            getVersionUpdater: () => ({ updateToCurrentVersion: (d) => d })
+        };
+    }
+
+    it('holds after a stored pedigree fails to draw, not after an undo or a template does', () => {
+        const engine = new SaveLoadEngine({});
+        editorThatCantDraw(engine);
+        // (an undo's reload, a chosen template: createGraphFromSerializedData on its own)
+        expect(engine.createGraphFromSerializedData('{}', true)).toBe(false);
+        expect(engine.unchangedSinceFailedLoad()).toBe(false);
+        // (a stored pedigree: through _displayData, every backend load's onSuccess)
+        expect(engine._displayData('{}')).toBe(false);
+        expect(engine.unchangedSinceFailedLoad()).toBe(true);
+        delete globalThis.alert;
+    });
+});
+

@@ -68,6 +68,13 @@ export default class SaveLoadEngine {
   _customSave: boolean;
   _warnedNoSaveTarget = false;
   _saveInProgress: any;
+  // While the canvas is cleared after a pedigree that couldn't be drawn (autosave mustn't save it).
+  _clearingAfterFailedLoad = false;
+  // What a stored pedigree that couldn't be drawn left on the canvas (serialized): the lone
+  // placeholder a failed draw clears to, or the empty canvas of a failed import. While the canvas
+  // still holds just that, an automatic save would store it over the pedigree that couldn't be read -
+  // but may well be recoverable (#169). Null when no load has failed.
+  _failedLoadCanvas: string | null = null;
 
   _defaultSaveFunction(args: any): void {
     var me = this;
@@ -115,6 +122,10 @@ export default class SaveLoadEngine {
       .catch(err => console.log('[LOAD] Fetch error: ' + err))
       .finally(() => {
         if (!didLoadData) {
+          if (drawFailed) {
+            // (nothing automatic saves over the stored pedigree until the canvas changes)
+            this.holdAfterFailedLoad();
+          }
           // (even over the placeholder a failed draw leaves)
           offerStartupTemplates(this, drawFailed);
         }
@@ -154,7 +165,15 @@ export default class SaveLoadEngine {
     } catch(err) {
       console.log('ERROR loading the graph: ', err);
       alert('Error loading the graph');
-      document.dispatchEvent(new CustomEvent('pedigree:graph:clear'));
+      // (never autosaved: the placeholder isn't the user's change - and after a stored pedigree,
+      // the load path holds automatic saves off, see _failedLoadCanvas. Still an undo step, which
+      // the user's first change can be undone back to.)
+      this._clearingAfterFailedLoad = true;
+      try {
+        document.dispatchEvent(new CustomEvent('pedigree:graph:clear'));
+      } finally {
+        this._clearingAfterFailedLoad = false;
+      }
       document.dispatchEvent(new CustomEvent('pedigree:load:finish'));
       return false;
     }
@@ -266,6 +285,30 @@ export default class SaveLoadEngine {
     this._saveInProgress = status;
   }
 
+  // A stored pedigree couldn't be drawn: what's on the canvas now is what the failure left, which
+  // unchangedSinceFailedLoad() then keeps automatic saves from storing over it. (Called by the
+  // stored-load paths only - not an undo or a template that fails to draw.)
+  holdAfterFailedLoad(): void {
+    this._failedLoadCanvas = JSON.stringify(this.serialize());
+  }
+
+  // Whether the canvas still holds just what a failed load left - so saving it would replace the
+  // stored pedigree with nothing of the user's. (Compared, not tracked by event: an undo or redo with
+  // nowhere to go, or one back to the placeholder, is no change.) Ends once the canvas differs.
+  unchangedSinceFailedLoad(): boolean {
+    if (this._clearingAfterFailedLoad) {
+      return true;
+    }
+    if (this._failedLoadCanvas === null) {
+      return false;
+    }
+    if (JSON.stringify(this.serialize()) === this._failedLoadCanvas) {
+      return true;
+    }
+    this._failedLoadCanvas = null;
+    return false;
+  }
+
   // Whether save() has anywhere to save to: a host's backend.save, or a patientDataUrl for the
   // default save.
   canSave(patientDataUrl: any): boolean {
@@ -317,9 +360,14 @@ export default class SaveLoadEngine {
   // False if the data couldn't be drawn (createGraphFromSerializedData has then alerted and
   // cleared the canvas).
   _displayData(jsonData: any): boolean {
-    return this.createGraphFromSerializedData(
+    const drawn = this.createGraphFromSerializedData(
       editor.getVersionUpdater().updateToCurrentVersion(jsonData)
     ) !== false;
+    if (!drawn) {
+      // (a stored pedigree: nothing automatic saves over it until the canvas changes)
+      this.holdAfterFailedLoad();
+    }
+    return drawn;
   }
 
   /**
