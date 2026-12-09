@@ -27,6 +27,9 @@ function deferredTransport() {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+// The engine of an editor that has replaced the one under test.
+const otherEngine = {};
+
 describe('createTransportBackend', () => {
     let close, alertSpy, engine, maxNodeId;
 
@@ -38,13 +41,14 @@ describe('createTransportBackend', () => {
             getGraph: () => ({ DG: {}, getMaxNodeId: () => maxNodeId }),
             getVersionUpdater: () => ({ updateToCurrentVersion: (d) => d }),
             flagClosing: vi.fn(),
+            getSaveLoadEngine: () => engine, // (this test's engine is the current editor's)
         };
         close = vi.spyOn(window, 'close').mockImplementation(() => {});
         alertSpy = vi.fn();
         globalThis.alert = alertSpy;
         engine = {
             createGraphFromImportData: vi.fn().mockReturnValue(true),
-            createGraphFromSerializedData: vi.fn(),
+            createGraphFromSerializedData: vi.fn().mockReturnValue(true), // (drawn)
         };
     });
 
@@ -276,6 +280,52 @@ describe('createTransportBackend', () => {
         backend.load.call(engine, { patientDataUrl: 'https://example.org/pedigree' });
         expect(t.receive).not.toHaveBeenCalled();
         expect(TemplateSelector).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives up on a receive that never settles without offering templates to an editor that replaced this one', () => {
+        vi.useFakeTimers();
+        try {
+            const t = deferredTransport();
+            createTransportBackend(t).load.call(engine, { patientDataUrl: 'local:pedigreeData' });
+            globalThis.editor.getSaveLoadEngine = () => otherEngine;
+            vi.advanceTimersByTime(RECEIVE_TIMEOUT_MS);
+            expect(TemplateSelector).not.toHaveBeenCalled();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('offers no templates for a patientDataUrl that is not local: once the editor is replaced', () => {
+        globalThis.editor.getSaveLoadEngine = () => otherEngine;
+        createTransportBackend(deferredTransport()).load.call(engine, { patientDataUrl: 'https://example.org/pedigree' });
+        expect(TemplateSelector).not.toHaveBeenCalled();
+    });
+
+    it('offers templates after a stored pedigree that fails to draw, even over the placeholder it leaves', async () => {
+        const t = deferredTransport();
+        // (as the real engine fails: it alerts, clears to a lone placeholder person and returns false)
+        engine.createGraphFromSerializedData = vi.fn(() => {
+            alertSpy('Error loading the graph');
+            maxNodeId = 0;
+            return false;
+        });
+        createTransportBackend(t).load.call(engine, { patientDataUrl: 'local:pedigreeData' });
+        t.received[0].resolve({ value: 'BROKEN' });
+        await flush();
+        expect(alertSpy).toHaveBeenCalled();
+        expect(TemplateSelector).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers no templates after a pedigree that fails to draw once the editor is replaced', async () => {
+        const t = deferredTransport();
+        engine.createGraphFromSerializedData = vi.fn(() => {
+            globalThis.editor.getSaveLoadEngine = () => otherEngine;
+            return false;
+        });
+        createTransportBackend(t).load.call(engine, { patientDataUrl: 'local:pedigreeData' });
+        t.received[0].resolve({ value: 'BROKEN' });
+        await flush();
+        expect(TemplateSelector).not.toHaveBeenCalled();
     });
 
     it('does not draw a late pedigree over one already on the canvas', async () => {

@@ -12,6 +12,7 @@ import ImportSelector from 'pedigree/view/importSelector';
 import NodeMenu from 'pedigree/view/nodeMenu';
 import NodetypeSelectionBubble from 'pedigree/view/nodetypeSelectionBubble';
 import TemplateSelector from 'pedigree/view/templateSelector';
+import { offerStartupTemplates } from 'pedigree/view/startupTemplates';
 import ActionStack from 'pedigree/undoRedo';
 import VersionUpdater from 'pedigree/versionUpdater';
 import PedigreeEditorParameters from 'pedigree/pedigreeEditorParameters';
@@ -362,9 +363,7 @@ export default class PedigreeEditor {
         pendingLoad = _this._saveLoadEngine.load(patientDataUrl, _this._saveLoadEngine);
       } catch (err) {
         console.error('Loading the stored pedigree failed', err);
-        if (_this._graphIsEmpty()) {
-          new TemplateSelector(true);
-        }
+        offerStartupTemplates(_this._saveLoadEngine);
       } finally {
         if (isThenable(pendingLoad)) {
           // The backend said it finishes later: hold until then (capped).
