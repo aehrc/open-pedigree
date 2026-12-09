@@ -71,10 +71,14 @@ export default class SaveLoadEngine {
   // While the canvas is cleared after a pedigree that couldn't be drawn (autosave mustn't save it).
   _clearingAfterFailedLoad = false;
   // What a stored pedigree that couldn't be drawn left on the canvas (serialized): the lone
-  // placeholder a failed draw clears to, or the empty canvas of a failed import. While the canvas
-  // still holds just that, an automatic save would store it over the pedigree that couldn't be read -
-  // but may well be recoverable (#169). Null when no load has failed.
-  _failedLoadCanvas: string | null = null;
+  // placeholder a failed draw clears to, or the empty canvas of a failed import - and what changes
+  // that aren't the user's own work made of it (keepHoldThrough: a Clear, a host linking the
+  // placeholder). While the canvas still holds one of these, an automatic save would store it over
+  // the pedigree that couldn't be read - but may well be recoverable (#169, #175). Null when no
+  // load has failed, or once the user has changed the canvas.
+  _failedLoadCanvases: Set<string> | null = null;
+  // While keepHoldThrough runs a change: the saves it sets off are held too.
+  _keepingHold = false;
 
   _defaultSaveFunction(args: any): void {
     var me = this;
@@ -166,7 +170,7 @@ export default class SaveLoadEngine {
       console.log('ERROR loading the graph: ', err);
       alert('Error loading the graph');
       // (never autosaved: the placeholder isn't the user's change - and after a stored pedigree,
-      // the load path holds automatic saves off, see _failedLoadCanvas. Still an undo step, which
+      // the load path holds automatic saves off, see _failedLoadCanvases. Still an undo step, which
       // the user's first change can be undone back to.)
       this._clearingAfterFailedLoad = true;
       try {
@@ -289,23 +293,52 @@ export default class SaveLoadEngine {
   // unchangedSinceFailedLoad() then keeps automatic saves from storing over it. (Called by the
   // stored-load paths only - not an undo or a template that fails to draw.)
   holdAfterFailedLoad(): void {
-    this._failedLoadCanvas = JSON.stringify(this.serialize());
+    this._failedLoadCanvases = new Set([JSON.stringify(this.serialize())]);
   }
 
-  // Whether the canvas still holds just what a failed load left - so saving it would replace the
-  // stored pedigree with nothing of the user's. (Compared, not tracked by event: an undo or redo with
-  // nowhere to go, or one back to the placeholder, is no change.) Ends once the canvas differs.
+  /**
+   * Runs `change` - one that isn't the user's own work, such as a Clear of what a failed load left
+   * (#175), or a host linking that placeholder to its patient - without ending the hold: the saves
+   * it sets off are held, and the canvas it makes is held too, as is an undo or redo back to it.
+   * Without a hold, just runs `change`.
+   */
+  keepHoldThrough(change: () => void): void {
+    // (the canvas itself, not unchangedSinceFailedLoad: its flags say "held" for a failed draw's
+    // own clear, or an outer keepHoldThrough's change part-way, whatever is on the canvas)
+    const held = this._failedLoadCanvases !== null
+      && this._failedLoadCanvases.has(JSON.stringify(this.serialize()));
+    if (!held) {
+      change();
+      return;
+    }
+    const wasKeeping = this._keepingHold;
+    this._keepingHold = true;
+    try {
+      change();
+      // (not a canvas a change left part-way when it threw)
+      if (this._failedLoadCanvases !== null) {
+        this._failedLoadCanvases.add(JSON.stringify(this.serialize()));
+      }
+    } finally {
+      this._keepingHold = wasKeeping;
+    }
+  }
+
+  // Whether the canvas still holds just what a failed load left (or keepHoldThrough made of it) - so
+  // saving it would replace the stored pedigree with nothing of the user's. (Compared, not tracked
+  // by event: an undo or redo with nowhere to go, or one back to the placeholder, is no change.)
+  // Ends once the canvas is anything else: the user's pedigree from then on.
   unchangedSinceFailedLoad(): boolean {
-    if (this._clearingAfterFailedLoad) {
+    if (this._clearingAfterFailedLoad || this._keepingHold) {
       return true;
     }
-    if (this._failedLoadCanvas === null) {
+    if (this._failedLoadCanvases === null) {
       return false;
     }
-    if (JSON.stringify(this.serialize()) === this._failedLoadCanvas) {
+    if (this._failedLoadCanvases.has(JSON.stringify(this.serialize()))) {
       return true;
     }
-    this._failedLoadCanvas = null;
+    this._failedLoadCanvases = null;
     return false;
   }
 
