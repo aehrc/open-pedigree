@@ -5,6 +5,9 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:9000',
     screenshot: 'only-on-failure',
+    // (in CI, a trace of each failed test, which the workflow uploads: there's no rerunning it
+    // locally to see what happened)
+    trace: process.env.CI ? 'retain-on-failure' : 'off',
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
