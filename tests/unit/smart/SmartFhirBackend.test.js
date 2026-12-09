@@ -8,6 +8,9 @@ vi.mock('pedigree/model/export', () => ({
     }
 }));
 
+vi.mock('pedigree/view/templateSelector', () => ({ default: vi.fn() }));
+
+import TemplateSelector from 'pedigree/view/templateSelector';
 import SmartFhirBackend, { bundleToContainedComposition } from 'pedigree/SmartFhirBackend';
 
 const GA4GH_PROFILE = 'http://purl.org/ga4gh/pedigree-fhir-ig/StructureDefinition/Pedigree';
@@ -80,6 +83,100 @@ describe('SmartFhirBackend.load', () => {
         await new Promise(r => setTimeout(r, 20));
 
         expect(sessionStorageData['smart_composition_p1']).toBe('comp-42');
+    });
+
+    // The editor's save/load engine, whose import of the stored Composition succeeds, fails or
+    // throws; `nodes` people already on the canvas.
+    function editorImporting(imports, nodes = 0) {
+        TemplateSelector.mockClear();
+        const sle = {
+            createGraphFromImportData: vi.fn(() => { if (imports === 'throws') throw new Error('odd Composition'); return imports; }),
+            holdAfterFailedLoad: vi.fn()
+        };
+        global.window.editor = { getSaveLoadEngine: () => sle, _graphIsEmpty: () => nodes === 0 };
+        return sle;
+    }
+
+    const storedComposition = (client) => makeClient({ request: vi.fn().mockResolvedValue({ entry: [{ resource: { resourceType: 'Composition', id: 'comp-42' } }] }), ...client });
+
+    it("holds automatic saves and offers the templates when the stored Composition can't be imported", async () => {
+        const sle = editorImporting(false);
+        const args = makeArgs();
+
+        await new SmartFhirBackend(storedComposition()).load(args);
+
+        expect(sle.createGraphFromImportData).toHaveBeenCalledWith(JSON.stringify({ resourceType: 'Composition', id: 'comp-42' }), 'GA4GH', {}, false, true);
+        expect(sle.holdAfterFailedLoad).toHaveBeenCalledTimes(1);
+        expect(TemplateSelector).toHaveBeenCalledWith(true);
+        expect(args.onFailure).not.toHaveBeenCalled();
+    });
+
+    it('holds and offers the templates when the import throws part-way, reporting it once', async () => {
+        const sle = editorImporting('throws');
+        const args = makeArgs();
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        await new SmartFhirBackend(storedComposition()).load(args);
+
+        expect(sle.holdAfterFailedLoad).toHaveBeenCalledTimes(1);
+        expect(TemplateSelector).toHaveBeenCalledTimes(1);
+        expect(args.onFailure).not.toHaveBeenCalled();
+        expect(logged.mock.calls.filter((c) => String(c[0]).includes('load error'))).toEqual([]);
+    });
+
+    it("doesn't hold what the user drew before a stored Composition failed to import", async () => {
+        const sle = editorImporting(false, 3);
+
+        await new SmartFhirBackend(storedComposition()).load(makeArgs());
+
+        expect(sle.holdAfterFailedLoad).not.toHaveBeenCalled();
+    });
+
+    it('neither holds nor offers templates when the stored Composition imports', async () => {
+        const sle = editorImporting(true);
+        const args = makeArgs();
+
+        await new SmartFhirBackend(storedComposition()).load(args);
+
+        expect(sle.createGraphFromImportData).toHaveBeenCalled();
+        expect(sle.holdAfterFailedLoad).not.toHaveBeenCalled();
+        expect(TemplateSelector).not.toHaveBeenCalled();
+        expect(args.onFailure).not.toHaveBeenCalled();
+    });
+
+    it('returns a Promise settled once the load is done, so the editor keeps its cover up until then', async () => {
+        let answer;
+        const client = makeClient({ request: vi.fn(() => new Promise((resolve) => { answer = resolve; })) });
+        const sle = editorImporting(true);
+
+        let settled = false;
+        const loading = new SmartFhirBackend(client).load(makeArgs()).then(() => { settled = true; });
+        await new Promise(r => setTimeout(r, 20));
+        expect(settled).toBe(false);
+
+        answer({ entry: [{ resource: { resourceType: 'Composition', id: 'comp-42' } }] });
+        await loading;
+        expect(settled).toBe(true);
+        expect(sle.createGraphFromImportData).toHaveBeenCalled();
+    });
+
+    it("doesn't call onFailure again when offering the templates itself fails", async () => {
+        const client = makeClient({ request: vi.fn().mockResolvedValue({ entry: [] }) });
+        const args = makeArgs({ onFailure: vi.fn(() => { throw new Error('chooser failed'); }) });
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        await new SmartFhirBackend(client).load(args);
+
+        expect(args.onFailure).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers the templates through onFailure with no editor to draw in', async () => {
+        global.window.editor = undefined;
+        const args = makeArgs();
+
+        await new SmartFhirBackend(storedComposition()).load(args);
+
+        expect(args.onFailure).toHaveBeenCalledTimes(1);
     });
 
     it('calls onFailure when client.request rejects', async () => {

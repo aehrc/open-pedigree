@@ -91,10 +91,17 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             // Wait for the async pedigree load to finish before linking the proband,
-            // so the graph and view are fully rebuilt when we dispatch the property event.
-            document.addEventListener('pedigree:load:finish', () => {
+            // so the graph and view are fully rebuilt when we dispatch the property event -
+            // the first load that leaves a pedigree: not a stored Composition that failed to
+            // import (it finishes too, on an empty canvas), but the template then chosen.
+            const linkProband = () => {
+                if (editor._graphIsEmpty()) {
+                    return;
+                }
+                document.removeEventListener('pedigree:load:finish', linkProband);
                 provider.prepopulateProband(0);
-            }, { once: true });
+            };
+            document.addEventListener('pedigree:load:finish', linkProband);
         })
         .catch((err: any) => {
             console.error('[smartEditor] FHIR.oauth2.ready() failed:', err);
