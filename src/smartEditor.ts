@@ -90,18 +90,26 @@ document.addEventListener('DOMContentLoaded', () => {
                 },
             });
 
-            // Wait for the async pedigree load to finish before linking the proband,
-            // so the graph and view are fully rebuilt when we dispatch the property event -
-            // the first load that leaves a pedigree: not a stored Composition that failed to
-            // import (it finishes too, on an empty canvas), but the template then chosen.
+            // Link the proband (node 0) to the context patient once, at the first pedigree -
+            // after the async load finishes, so the graph and view are fully rebuilt when we
+            // dispatch the property event. Not on a stored Composition that failed to import (it
+            // finishes too, on an empty canvas), but on the template then chosen; and a pedigree
+            // started by hand after closing the chooser fires no load, only Clear's placeholder
+            // person (#173). (Undo and redo either reload, which finishes a load, or replay the
+            // step's event, such as a Clear.) Registered after the editor's Controller, so the
+            // change is applied by then.
+            const STARTS_A_PEDIGREE = ['pedigree:load:finish', 'pedigree:graph:clear'];
             const linkProband = () => {
                 if (editor._graphIsEmpty()) {
                     return;
                 }
-                document.removeEventListener('pedigree:load:finish', linkProband);
-                provider.prepopulateProband(0);
+                STARTS_A_PEDIGREE.forEach((name) => document.removeEventListener(name, linkProband));
+                // (only a person: a pedigree whose node 0 isn't one has no proband to link)
+                if (editor.getGraph().isPerson(0)) {
+                    provider.prepopulateProband(0);
+                }
             };
-            document.addEventListener('pedigree:load:finish', linkProband);
+            STARTS_A_PEDIGREE.forEach((name) => document.addEventListener(name, linkProband));
         })
         .catch((err: any) => {
             console.error('[smartEditor] FHIR.oauth2.ready() failed:', err);

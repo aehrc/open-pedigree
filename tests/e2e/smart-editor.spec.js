@@ -50,6 +50,31 @@ test.describe('smartEditor — proband auto-link', () => {
         expect(firstName).toBe('Jane');
     });
 
+    // #173: a pedigree started by hand after closing the chooser fires no load
+    test('a pedigree started by hand after closing the chooser is linked to the context patient', async ({ page }) => {
+        page.on('dialog', d => d.dismiss());
+        await stubSmartClient(page, {
+            patientId: 'p-new',
+            patient: { resourceType: 'Patient', id: 'p-new', gender: 'female', name: [{ use: 'official', given: ['Jane'], family: 'Smith' }] },
+            composition: null,
+        });
+        await page.goto('/smartEditor.html');
+        await page.waitForFunction(() => !!document.querySelector('.pedigree-template-chooser-startup .picture-box'), { timeout: 15000 });
+        // (closed by clicking outside it: the startup chooser has no close button)
+        await page.evaluate(() => document.querySelector('.pedigree-template-chooser-startup').closest('.msdialog-modal-container').click());
+        await expect.poll(() => page.evaluate(() => Array.from(document.querySelectorAll('.pedigree-template-chooser-startup'))
+            .some((box) => box.closest('.msdialog-modal-container').style.display !== 'none'))).toBe(false);
+        expect(await page.evaluate(() => window.editor.getGraph().getMaxNodeId())).toBe(-1);
+
+        // Clear: the lone placeholder person to draw from
+        await page.evaluate(() => document.getElementById('action-clear').click());
+
+        await expect.poll(() => page.evaluate(() => {
+            const p = window.editor.getGraph().DG.GG.properties[0] || {};
+            return [p.fName, p.lName, p.gender, window.editor.getView().getNode(0).getLinkedPatientRef()].join('|');
+        }), { timeout: 5000 }).toBe('Jane|Smith|F|Patient/p-new');
+    });
+
     test('existing proband link is preserved when pedigree has a Composition', async ({ page }) => {
         page.on('dialog', d => d.dismiss());
 
