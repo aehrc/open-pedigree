@@ -40,6 +40,10 @@ import Legend from 'pedigree/view/legend';
 import { DEFAULT_QUESTIONNAIRE } from 'pedigree/questionnaire/defaultQuestionnaire';
 import GA4GHFHIRConverter from 'pedigree/GA4GHFHIRConverter';
 
+// Save, while the canvas holds just what a stored pedigree that couldn't be drawn left.
+const SAVE_OVER_FAILED_LOAD_MESSAGE =
+  'The stored pedigree couldn\'t be loaded. Saving now replaces it with what\'s on the canvas. Save anyway?';
+
 // Close, with autosave on but nowhere to save to (no backend.save, no patientDataUrl).
 const CLOSE_WITHOUT_SAVE_TARGET_MESSAGE =
   'This pedigree can\'t be saved here, so your changes will be lost. Close anyway?';
@@ -243,9 +247,14 @@ export default class PedigreeEditor {
     var saveButton = document.getElementById('action-save');
     saveButton && saveButton.addEventListener('click', function(event: any) {
       editor.getView().unmarkAll();
+      // (an explicit save of just what a failed load left replaces the stored pedigree: asked first)
+      const engine = editor.getSaveLoadEngine();
+      if (engine.canSave(patientDataUrl) && engine.unchangedSinceFailedLoad() && !confirm(SAVE_OVER_FAILED_LOAD_MESSAGE)) {
+        return;
+      }
       // save() decides whether there is anywhere to save to: a host's backend.save needs no
       // patientDataUrl.
-      editor.getSaveLoadEngine().save(patientDataUrl);
+      engine.save(patientDataUrl);
     });
 
     var templatesButton = document.getElementById('action-templates');
@@ -284,19 +293,29 @@ export default class PedigreeEditor {
       editor.getExportSelector().show();
     });
 
+    // Close is leaving and the user has nothing to be warned of: no "leave site?" on the way out -
+    // and the warning back on if the page is still here a second later (a window.close() the
+    // browser refused, a returnUrl that's only a #hash: a real navigation has asked by then).
+    var leavingWithoutPrompt = function() {
+      editor.flagClosing(true);
+      setTimeout(() => editor.flagClosing(false), 1000);
+    };
+
     var closeButton = document.getElementById('action-close');
     closeButton && closeButton.addEventListener('click', function(event: any) {
-      if (enableAutosave) {
+      // (nothing saved while the canvas holds just what a failed load left: it would replace the
+      // stored pedigree - see SaveLoadEngine._failedLoadCanvas - and nothing would be lost by
+      // leaving, so no "leave site?" either)
+      if (enableAutosave && editor.getSaveLoadEngine().unchangedSinceFailedLoad()) {
+        leavingWithoutPrompt();
+      } else if (enableAutosave) {
         // With nowhere to save to, say so before leaving - not only the browser's generic
         // "leave site?" - and, once the user agrees, don't ask again on the way out.
         if (!editor.getSaveLoadEngine().canSave(patientDataUrl)) {
           if (!confirm(CLOSE_WITHOUT_SAVE_TARGET_MESSAGE)) {
             return;
           }
-          editor.flagClosing(true);
-          // (and back on if the page is still here: a window.close() the browser refused, or a
-          // returnUrl that's only a #hash - a real navigation has asked its beforeunload by then)
-          setTimeout(() => editor.flagClosing(false), 1000);
+          leavingWithoutPrompt();
         }
         editor.getSaveLoadEngine().save(patientDataUrl);
       }
@@ -460,7 +479,12 @@ export default class PedigreeEditor {
 
   autosave(patientDataUrl: any): any {
     return () => {
-      editor.getSaveLoadEngine().save(patientDataUrl);
+      const engine = editor.getSaveLoadEngine();
+      // (not while the canvas holds just what a failed load left: see SaveLoadEngine._failedLoadCanvas)
+      if (engine.unchangedSinceFailedLoad()) {
+        return;
+      }
+      engine.save(patientDataUrl);
     };
   }
 

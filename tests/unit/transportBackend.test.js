@@ -328,6 +328,22 @@ describe('createTransportBackend', () => {
         expect(TemplateSelector).not.toHaveBeenCalled();
     });
 
+    it('holds automatic saves after a stored pedigree that fails to import, not after nothing stored', async () => {
+        engine.holdAfterFailedLoad = vi.fn();
+        engine.createGraphFromImportData = vi.fn().mockReturnValue(false);
+        const t = deferredTransport();
+        createTransportBackend(t).load.call(engine, { patientDataUrl: 'local:pedigreeData?format=GA4GH' });
+        t.received[0].resolve({ value: 'NOT GA4GH' });
+        await flush();
+        expect(engine.holdAfterFailedLoad).toHaveBeenCalledTimes(1);
+
+        const t2 = deferredTransport();
+        createTransportBackend(t2).load.call(engine, { patientDataUrl: 'local:pedigreeData?format=GA4GH' });
+        t2.received[0].resolve(null);
+        await flush();
+        expect(engine.holdAfterFailedLoad).toHaveBeenCalledTimes(1);
+    });
+
     it('does not draw a late pedigree over one already on the canvas', async () => {
         const t = deferredTransport();
         createTransportBackend(t).load.call(engine, { patientDataUrl: 'local:pedigreeData' });

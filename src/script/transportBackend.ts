@@ -273,6 +273,11 @@ export function createTransportBackend(transport: PedigreeTransport): any {
         console.log('Clearing graph');
       }
       if (clear) {
+        // A stored pedigree that came but couldn't be drawn or imported: nothing automatic saves
+        // over it until the canvas changes.
+        if (createCalled && typeof engine.holdAfterFailedLoad === 'function') {
+          engine.holdAfterFailedLoad();
+        }
         // (even over what the failed load left: a failed load clears to a lone placeholder)
         offerStartupTemplates(engine, true);
       }
