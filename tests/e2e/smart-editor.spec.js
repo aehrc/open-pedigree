@@ -225,6 +225,45 @@ test.describe("smartEditor — a stored Composition that can't be imported", () 
         expect(await page.evaluate(() => window.__smartStubLastPost__)).toBeNull();
     });
 
+    // #175: Clear after closing the chooser, and the context patient's link on it, aren't the
+    // user's work: an explicit Save still asks before replacing the stored Composition, until the
+    // user really edits. (The SMART editor doesn't autosave; see no-autosave-after-failed-load.)
+    test('after the failed import, Save still asks after Clear and the proband link, not after an edit', async ({ page }) => {
+        const dialogs = [];
+        page.on('dialog', (d) => { dialogs.push(d.type()); return d.dismiss(); });
+        await stubSmartClient(page, {
+            patientId: 'p-new',
+            patient: { resourceType: 'Patient', id: 'p-new', name: [{ use: 'official', given: ['Jane'], family: 'Smith' }] },
+            composition: UNIMPORTABLE,
+        });
+        await page.goto('/smartEditor.html');
+        await page.waitForFunction(() => !!document.querySelector('.pedigree-template-chooser-startup .picture-box'), { timeout: 15000 });
+        await page.evaluate(() => document.querySelector('.pedigree-template-chooser-startup').closest('.msdialog-modal-container').click());
+
+        await page.evaluate(() => document.getElementById('action-clear').click());
+        await expect.poll(() => page.evaluate(() => window.editor.getGraph().DG.GG.properties[0].fName || ''), { timeout: 5000 }).toBe('Jane');
+        expect(await page.evaluate(() => window.editor.getSaveLoadEngine().unchangedSinceFailedLoad())).toBe(true);
+
+        // (an undo of the link, back to Clear's placeholder, and its redo are no change either)
+        await page.evaluate(() => document.getElementById('action-undo').click());
+        await expect.poll(() => page.evaluate(() => window.editor.getGraph().DG.GG.properties[0].fName || '')).toBe('');
+        await page.evaluate(() => document.getElementById('action-redo').click());
+        await expect.poll(() => page.evaluate(() => window.editor.getGraph().DG.GG.properties[0].fName || '')).toBe('Jane');
+
+        await page.evaluate(() => document.getElementById('action-save').click());
+        await expect.poll(() => dialogs.filter((t) => t === 'confirm').length).toBe(1);
+        await page.waitForTimeout(500);
+        expect(await page.evaluate(() => window.__smartStubLastPost__)).toBeNull();
+
+        // after the user's own edit, Save saves without asking
+        await page.evaluate(() => document.dispatchEvent(new CustomEvent('pedigree:node:setproperty', {
+            detail: { nodeID: 0, properties: { setLastName: 'Jones' } }
+        })));
+        await page.evaluate(() => document.getElementById('action-save').click());
+        await expect.poll(() => page.evaluate(() => window.__smartStubLastPost__ !== null), { timeout: 5000 }).toBe(true);
+        expect(dialogs.filter((t) => t === 'confirm').length).toBe(1);
+    });
+
     test('a template chosen after the failed import is linked to the context patient', async ({ page }) => {
         page.on('dialog', (d) => d.dismiss());
         await stubSmartClient(page, {

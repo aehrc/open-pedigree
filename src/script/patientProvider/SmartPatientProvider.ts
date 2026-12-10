@@ -78,9 +78,18 @@ export default class SmartPatientProvider extends AbstractPatientProvider {
             if (patient.gender === 'male') properties.setGender = 'M';
             else if (patient.gender === 'female') properties.setGender = 'F';
             if (patient.birthDate) properties.setBirthDate = patient.birthDate;
-            document.dispatchEvent(new CustomEvent('pedigree:node:setproperty', {
+            const link = () => document.dispatchEvent(new CustomEvent('pedigree:node:setproperty', {
                 detail: { nodeID: probandNodeId, properties }
             }));
+            // (linking the placeholder left after a failed load is no work of the user's: automatic
+            // saves stay held, #175)
+            const engine = (window as any).editor && (window as any).editor.getSaveLoadEngine
+                && (window as any).editor.getSaveLoadEngine();
+            if (engine && typeof engine.keepHoldThrough === 'function') {
+                engine.keepHoldThrough(link);
+            } else {
+                link();
+            }
         } catch (e) {
             console.warn('[SmartPatientProvider] prepopulateProband failed:', e);
         }

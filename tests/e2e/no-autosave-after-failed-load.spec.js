@@ -131,3 +131,37 @@ test("a stored GA4GH pedigree that can't be imported isn't overwritten by Close 
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('broken-pedigree')).value)).toBe('not GA4GH at all');
 });
+
+// #175: after a failed import the canvas is empty; Clear (to get a person to draw from) isn't the
+// user's work, so autosave still holds - until their first real edit.
+test("Clear after a stored GA4GH pedigree that can't be imported doesn't autosave over it; the first edit does", async ({ page }) => {
+  const dialogs = recordDialogs(page);
+  await freshPage(page);
+  await page.evaluate(() => {
+    localStorage.setItem('broken-pedigree', JSON.stringify({ value: 'not GA4GH at all' }));
+    window.editor = window.OpenPedigree.initialiseEditor({
+      autosave: true,
+      returnUrl: '#stay',
+      backend: window.OpenPedigree.localStorageBackend,
+      patientDataUrl: 'local:broken-pedigree?format=GA4GH'
+    });
+  });
+  await expect.poll(() => dialogs.some((d) => d.type === 'alert' && d.message.includes('Error importing pedigree'))).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.editor.getSaveLoadEngine().unchangedSinceFailedLoad())).toBe(true);
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('broken-pedigree')).value);
+
+  await click(page, 'action-clear');
+  expect(await page.evaluate(() => window.editor.getGraph().getMaxNodeId())).toBe(0);
+  await page.waitForTimeout(500);
+  expect(await stored()).toBe('not GA4GH at all');
+  // (Undo: nothing before the Clear to go back to - the failed import is no step - so no change)
+  await click(page, 'action-undo');
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.editor.getGraph().getMaxNodeId())).toBe(0);
+  expect(await stored()).toBe('not GA4GH at all');
+
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('pedigree:node:setproperty', {
+    detail: { nodeID: 0, properties: { setFirstName: 'Mine' } }
+  })));
+  await expect.poll(stored).not.toBe('not GA4GH at all');
+});

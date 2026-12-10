@@ -304,7 +304,7 @@ export default class PedigreeEditor {
     var closeButton = document.getElementById('action-close');
     closeButton && closeButton.addEventListener('click', function(event: any) {
       // (nothing saved while the canvas holds just what a failed load left: it would replace the
-      // stored pedigree - see SaveLoadEngine._failedLoadCanvas - and nothing would be lost by
+      // stored pedigree - see SaveLoadEngine._failedLoadCanvases - and nothing would be lost by
       // leaving, so no "leave site?" either)
       if (enableAutosave && editor.getSaveLoadEngine().unchangedSinceFailedLoad()) {
         leavingWithoutPrompt();
@@ -480,7 +480,7 @@ export default class PedigreeEditor {
   autosave(patientDataUrl: any): any {
     return () => {
       const engine = editor.getSaveLoadEngine();
-      // (not while the canvas holds just what a failed load left: see SaveLoadEngine._failedLoadCanvas)
+      // (not while the canvas holds just what a failed load left: see SaveLoadEngine._failedLoadCanvases)
       if (engine.unchangedSinceFailedLoad()) {
         return;
       }

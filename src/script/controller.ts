@@ -35,14 +35,17 @@ export default class Controller {
   }
 
   handleClearGraph(event: any): void {
-    var changeSet = editor.getGraph().clearAll();
-    editor.getView().applyChanges(changeSet, true);
+    // (a Clear of what a failed load left is no work of the user's: automatic saves stay held, #175)
+    editor.getSaveLoadEngine().keepHoldThrough(() => {
+      var changeSet = editor.getGraph().clearAll();
+      editor.getView().applyChanges(changeSet, true);
 
-    editor.getWorkspace().centerAroundNode(0, false);
+      editor.getWorkspace().centerAroundNode(0, false);
 
-    if (!event.detail?.noUndoRedo) {
-      editor.getActionStack().addState( event );
-    }
+      if (!event.detail?.noUndoRedo) {
+        editor.getActionStack().addState( event );
+      }
+    });
   }
 
   handleRemove(event: any): void {

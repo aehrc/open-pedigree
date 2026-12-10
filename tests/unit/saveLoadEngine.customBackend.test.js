@@ -340,6 +340,76 @@ describe('SaveLoadEngine.unchangedSinceFailedLoad', () => {
         expect(engine.unchangedSinceFailedLoad()).toBe(false);
     });
 
+    // #175: a Clear of what a failed load left, or a host linking that placeholder, isn't the
+    // user's work - the hold stays, over the canvas it made too.
+    it('keepHoldThrough holds the saves a change sets off, and the canvas it makes', () => {
+        const engine = new SaveLoadEngine({});
+        engine.holdAfterFailedLoad();
+        const heldDuring = [];
+        engine.keepHoldThrough(() => {
+            canvas = { people: ['cleared placeholder'] };
+            heldDuring.push(engine.unchangedSinceFailedLoad());
+        });
+        expect(heldDuring).toEqual([true]);
+        expect(engine.unchangedSinceFailedLoad()).toBe(true);
+        engine.keepHoldThrough(() => { canvas = { people: ['linked placeholder'] }; });
+        // (an undo or redo between them is no change either)
+        canvas = { people: ['placeholder'] };
+        expect(engine.unchangedSinceFailedLoad()).toBe(true);
+        canvas = { people: ['cleared placeholder'] };
+        expect(engine.unchangedSinceFailedLoad()).toBe(true);
+        // the user's own change ends it, as before
+        canvas = { people: ['Mine'] };
+        expect(engine.unchangedSinceFailedLoad()).toBe(false);
+        canvas = { people: ['linked placeholder'] };
+        expect(engine.unchangedSinceFailedLoad()).toBe(false);
+    });
+
+    it('keepHoldThrough without a hold (or once released) just runs the change', () => {
+        const engine = new SaveLoadEngine({});
+        const heldDuring = [];
+        engine.keepHoldThrough(() => { heldDuring.push(engine.unchangedSinceFailedLoad()); });
+        expect(heldDuring).toEqual([false]);
+
+        engine.holdAfterFailedLoad();
+        canvas = { people: ['Mine'] };
+        engine.keepHoldThrough(() => {
+            canvas = { people: ['cleared placeholder'] };
+            heldDuring.push(engine.unchangedSinceFailedLoad());
+        });
+        expect(heldDuring).toEqual([false, false]);
+        expect(engine.unchangedSinceFailedLoad()).toBe(false);
+    });
+
+    it("keepHoldThrough doesn't hold a canvas a change left when it threw, and nests", () => {
+        const engine = new SaveLoadEngine({});
+        engine.holdAfterFailedLoad();
+        expect(() => engine.keepHoldThrough(() => { canvas = { people: ['half cleared'] }; throw new Error('draw'); })).toThrow('draw');
+        expect(engine._keepingHold).toBe(false);
+        expect(engine.unchangedSinceFailedLoad()).toBe(false);
+
+        const nested = new SaveLoadEngine({});
+        canvas = { people: ['placeholder'] };
+        nested.holdAfterFailedLoad();
+        const heldAfterInner = [];
+        nested.keepHoldThrough(() => {
+            nested.keepHoldThrough(() => {});
+            canvas = { people: ['cleared placeholder'] };
+            heldAfterInner.push(nested.unchangedSinceFailedLoad());
+        });
+        expect(heldAfterInner).toEqual([true]);
+    });
+
+    it("keepHoldThrough doesn't hold the user's canvas during a failed draw's own clear", () => {
+        const engine = new SaveLoadEngine({});
+        engine.holdAfterFailedLoad();
+        canvas = { people: ['Mine'] }; // (changed, though nothing has compared it yet)
+        engine._clearingAfterFailedLoad = true;
+        engine.keepHoldThrough(() => { canvas = { people: ['cleared placeholder'] }; });
+        engine._clearingAfterFailedLoad = false;
+        expect(engine.unchangedSinceFailedLoad()).toBe(false);
+    });
+
     // An editor whose graph can't read anything (fromJSON throws), for createGraphFromSerializedData.
     function editorThatCantDraw(engine) {
         globalThis.alert = vi.fn();
