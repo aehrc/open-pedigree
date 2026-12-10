@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.5.1](https://github.com/aehrc/open-pedigree/compare/open-pedigree-v2.5.0...open-pedigree-v2.5.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* an editor with no backend no longer fetches its own page ([#155](https://github.com/aehrc/open-pedigree/issues/155)) ([e9aa7c2](https://github.com/aehrc/open-pedigree/commit/e9aa7c2841da0677cfa497fc50f7946ef088b797))
+* bump webpack-dev-middleware to 7.4.6 for GHSA-g84c-rxfj-3j2c ([#118](https://github.com/aehrc/open-pedigree/issues/118)) ([86aa6ed](https://github.com/aehrc/open-pedigree/commit/86aa6ede7bc9f579a42abdb7c46501570a0d9e57))
+* clear the 2026-12-01 npm advisories in dev tooling ([#132](https://github.com/aehrc/open-pedigree/issues/132)) ([3369372](https://github.com/aehrc/open-pedigree/commit/33693721ff939e768903e6ba082cbc39d31c642e))
+* don't offer the template chooser over a pedigree when a load fails ([#162](https://github.com/aehrc/open-pedigree/issues/162)) ([4dfbd0b](https://github.com/aehrc/open-pedigree/commit/4dfbd0b03c3f6bca1edaa376bf43f9f4f46958ef)), closes [#158](https://github.com/aehrc/open-pedigree/issues/158)
+* don't POST to the page's own address when there's nowhere to save ([#161](https://github.com/aehrc/open-pedigree/issues/161)) ([07024b3](https://github.com/aehrc/open-pedigree/commit/07024b36f206739bd8ffb2c97a73ee7256330e06))
+* keep holding saves after a failed load through Clear and the SMART proband link ([#175](https://github.com/aehrc/open-pedigree/issues/175)) ([#176](https://github.com/aehrc/open-pedigree/issues/176)) ([55ebffb](https://github.com/aehrc/open-pedigree/commit/55ebffb36b52131bd823666bd8536a9d4a75a6b7))
+* let wmedian report when it reorders a rank, and lint in CI ([#150](https://github.com/aehrc/open-pedigree/issues/150)) ([17b605e](https://github.com/aehrc/open-pedigree/commit/17b605e5494b70038d6f1b382161641ff6d3fd74))
+* never save over a stored pedigree that failed to load, until the user changes something ([#171](https://github.com/aehrc/open-pedigree/issues/171)) ([7f12764](https://github.com/aehrc/open-pedigree/commit/7f12764729892941806340c4bcf5d1f000b4771b)), closes [#169](https://github.com/aehrc/open-pedigree/issues/169)
+* offer templates after a stored pedigree fails to draw; ask before Close loses unsaveable edits ([#168](https://github.com/aehrc/open-pedigree/issues/168)) ([480e173](https://github.com/aehrc/open-pedigree/commit/480e173066ba047404e0154060fbfdfeada01c33)), closes [#167](https://github.com/aehrc/open-pedigree/issues/167)
+* one rule for offering the template chooser, on every load path ([#166](https://github.com/aehrc/open-pedigree/issues/166)) ([5a1f712](https://github.com/aehrc/open-pedigree/commit/5a1f712962a333bcdd190bda7ea2f52d5abf5bb0)), closes [#163](https://github.com/aehrc/open-pedigree/issues/163)
+* SMART backend holds saves and offers templates when a stored Composition can't be imported ([#172](https://github.com/aehrc/open-pedigree/issues/172)) ([34dddd9](https://github.com/aehrc/open-pedigree/commit/34dddd971ca7c3dde7814e137ab3f7e335295ff2)), closes [#170](https://github.com/aehrc/open-pedigree/issues/170)
+* SMART editor links the proband of a pedigree started by hand ([#173](https://github.com/aehrc/open-pedigree/issues/173)) ([#174](https://github.com/aehrc/open-pedigree/issues/174)) ([f5dc21e](https://github.com/aehrc/open-pedigree/commit/f5dc21e30e385e695b3b65eeec68421076c8b56b))
+
 ## [2.5.0](https://github.com/aehrc/open-pedigree/compare/open-pedigree-v2.4.0...open-pedigree-v2.5.0) (2026-11-23)
 
 
