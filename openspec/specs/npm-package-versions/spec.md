@@ -19,8 +19,6 @@ The following packages SHALL be at the specified minimum versions in `package.js
 | `webpack` | 5.x |
 | `webpack-cli` | 6.x |
 | `webpack-dev-server` | 5.x |
-| `sass` | latest stable (replaces `node-sass`) |
-| `sass-loader` | 16.x |
 | `css-loader` | 7.x |
 | `style-loader` | 4.x |
 | `babel-loader` | 9.x |
@@ -37,8 +35,8 @@ The following packages SHALL be at the specified minimum versions in `package.js
 - **THEN** each package listed above is at or above the specified minimum version
 
 ### Requirement: Removed deprecated packages absent
-The packages `node-sass` and `file-loader` SHALL NOT appear in `package.json` devDependencies or be installed in `node_modules`.
+The packages `node-sass`, `sass`, `sass-loader` and `file-loader` SHALL NOT appear in `package.json` devDependencies or be installed in `node_modules`. The project has no Sass sources (its only ones were vendored Font Awesome files, since replaced by the npm package), so a Sass toolchain would compile nothing.
 
 #### Scenario: Deprecated packages removed
-- **WHEN** `npm list node-sass file-loader` is run
-- **THEN** both packages are reported as missing (not installed)
+- **WHEN** `npm list node-sass sass sass-loader file-loader` is run
+- **THEN** all four packages are reported as missing (not installed)

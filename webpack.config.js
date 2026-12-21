@@ -38,21 +38,6 @@ const browserConfig = {
         ]
       },
       {
-        test: /\.scss$/,
-        use: [
-          'style-loader',
-          {
-            loader: 'css-loader',
-            options: {
-              url: {
-                filter: (url) => !url.startsWith('/'),
-              },
-            },
-          },
-          'sass-loader',
-        ]
-      },
-      {
         test: /\.(png|svg|jpg|gif)$/,
         type: 'asset/resource',
         generator: {
