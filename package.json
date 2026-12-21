@@ -50,9 +50,9 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0",
     "vitest": "^5.1.2",
-    "webpack": "^5.113.0",
+    "webpack": "^5.114.0",
     "webpack-cli": "^7.3.3",
-    "webpack-dev-server": "^6.2.1"
+    "webpack-dev-server": "^6.4.1"
   },
   "dependencies": {
     "@selectize/selectize": "^0.15.2",
